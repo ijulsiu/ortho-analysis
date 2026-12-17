@@ -302,3 +302,14 @@ describe("arch width", () => {
     expect(archWidthMeasure(m, "canine")).toBeCloseTo(25);
   });
 });
+
+describe("mesiodistal segment sums", () => {
+  it("sums 3-3, 4-4 and 6-6 and lists missing teeth", async () => {
+    const { segmentSum, segmentTeeth } = await import("./teeth");
+    expect(segmentTeeth("lower", 3)).toEqual([43, 42, 41, 31, 32, 33]);
+    const w: Record<number, number> = { 13: 8, 12: 6.5, 11: 8.5, 21: 8.5, 22: 6.5, 23: 8, 14: 7, 24: 7 };
+    expect(segmentSum(w, "upper", 3).sum).toBeCloseTo(46);
+    expect(segmentSum(w, "upper", 4).sum).toBeCloseTo(60);
+    expect(segmentSum(w, "upper", 6)).toEqual({ sum: null, missing: [16, 15, 25, 26] });
+  });
+});

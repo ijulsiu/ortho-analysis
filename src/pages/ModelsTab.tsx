@@ -7,7 +7,7 @@ import { aiErrorMessage, aiToothPoints } from "../lib/ai";
 import { analyse, archPerimeter, archScale, archWidthMeasure, archWidths, perspectiveCheck } from "../lib/derive";
 import { catmullRom, dist, type Pt } from "../lib/geometry";
 import { getImage } from "../lib/storage";
-import { type Arch, MOLAR_TO_MOLAR, toothName } from "../lib/teeth";
+import { type Arch, MOLAR_TO_MOLAR, segmentSum, toothName } from "../lib/teeth";
 import { IMAGE_KIND_LABEL, type ArchModel } from "../lib/types";
 
 type Mode = "calibrate" | "teeth" | "perimeter" | "canine" | "premolar" | "molar";
@@ -159,9 +159,9 @@ export function ModelsTab() {
     ["calibrate", "Kalibrasi"],
     ["teeth", "Lebar gigi"],
     ["perimeter", "Perimeter lengkung"],
-    ["canine", "Lebar 3–3"],
-    ["premolar", "Lebar 4–4"],
-    ["molar", "Lebar 6–6"],
+    ["canine", "Interkaninus 3–3"],
+    ["premolar", "Interpremolar 4–4"],
+    ["molar", "Intermolar 6–6"],
   ];
 
   return (
@@ -336,6 +336,26 @@ export function ModelsTab() {
           </section>
 
           <section className="panel stack">
+            <h3>Jumlah lebar mesiodistal gigi</h3>
+            <table>
+              <tbody>
+                {[3, 4, 6].map((n) => {
+                  const r = segmentSum(widths, arch, n);
+                  return (
+                    <tr key={n}>
+                      <td>{n}–{n}</td>
+                      <td className="r num">
+                        {r.sum != null ? `${r.sum.toFixed(1)} mm` : <span className="small muted">perlu {r.missing.join(", ")}</span>}
+                      </td>
+                    </tr>
+                  );
+                })}
+              </tbody>
+            </table>
+            <p className="small muted">Dihitung otomatis dari lebar gigi yang sudah ditrace di mode Lebar gigi (atau diisi kaliper).</p>
+          </section>
+
+          <section className="panel stack">
             <h3>Perimeter dan lebar lengkung</h3>
             <p className="small">
               Perimeter terukur: <b className="num">{perimeter != null ? `${perimeter.toFixed(1)} mm` : "belum diukur"}</b>
@@ -354,7 +374,7 @@ export function ModelsTab() {
             <div className="formgrid">
               {(["canine", "premolar", "molar"] as WidthKind[]).map((k) => (
                 <label key={k} className="field">
-                  <span>Lebar {k === "canine" ? "3–3" : k === "premolar" ? "4–4" : "6–6"} (mm)</span>
+                  <span>{k === "canine" ? "Lebar interkaninus 3–3" : k === "premolar" ? "Lebar interpremolar 4–4" : "Lebar intermolar 6–6"} (mm, transversal)</span>
                   <input
                     type="number"
                     step={0.1}

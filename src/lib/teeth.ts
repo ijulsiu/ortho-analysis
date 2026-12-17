@@ -132,3 +132,19 @@ export const MEAN_WIDTH: Record<number, number> = (() => {
   }
   return out;
 })();
+
+/** Teeth from the right tooth `n` to the left tooth `n` of one arch, e.g. n = 3 gives 13 12 11 21 22 23. */
+export function segmentTeeth(arch: Arch, n: number): number[] {
+  const [right, left] = arch === "upper" ? [10, 20] : [40, 30];
+  const out: number[] = [];
+  for (let i = n; i >= 1; i--) out.push(right + i);
+  for (let i = 1; i <= n; i++) out.push(left + i);
+  return out;
+}
+
+/** Sum of mesiodistal widths of segmentTeeth(arch, n); null with the missing teeth when any width is unknown. */
+export function segmentSum(widths: Partial<Record<number, number>>, arch: Arch, n: number): { sum: number | null; missing: number[] } {
+  const teeth = segmentTeeth(arch, n);
+  const missing = teeth.filter((t) => !(widths[t]! > 0));
+  return { sum: missing.length ? null : teeth.reduce((s, t) => s + widths[t]!, 0), missing };
+}
