@@ -163,7 +163,7 @@ export async function aiToothPoints(
     imageBlock(p),
     {
       type: "text",
-      text: `This is an occlusal view of the ${arch} dental arch (photo or cast), ${p.width} x ${p.height} pixels. Occlusal photos are usually mirrored; use the tooth anatomy, not the image side, to decide left and right. For each visible tooth among FDI ${teeth.join(", ")}, give the mesial and distal contact points of its largest mesiodistal crown diameter as absolute pixel coordinates (origin top-left). Omit teeth that are not visible.`,
+      text: `This is an occlusal view of the ${arch} dental arch (photo or cast), ${p.width} x ${p.height} pixels. Occlusal photos may be mirrored or taken directly at an angle; use the tooth anatomy, not the image side, to decide left and right. For each visible tooth among FDI ${teeth.join(", ")}, give the mesial and distal contact points of its largest mesiodistal crown diameter as absolute pixel coordinates (origin top-left). Omit teeth that are not visible.`,
     },
   ], schema);
   const result: Record<number, { m: Pt; d: Pt }> = {};

@@ -29,6 +29,8 @@ export interface BoltonResult {
   overall: BoltonPart | null;
   anterior: BoltonPart | null;
   missing: number[];
+  /** why the ratio is not computed, when it is withheld rather than incomplete */
+  blocked?: string;
 }
 
 function boltonPart(upperSum: number, lowerSum: number, norm: number, sd: number): BoltonPart {

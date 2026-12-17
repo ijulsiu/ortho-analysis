@@ -4,7 +4,7 @@ import { type CephContext, type MeasureResult, evaluate, resultMap } from "./cep
 import { type ArchSpace, type BoltonResult, type PontResult, type Widths, archSpace, bolton, pont } from "./space";
 import type { ArchModel, Calibration, Patient, Settings, Visit } from "./types";
 import { ageAt } from "./types";
-import { MOLAR_TO_MOLAR, ARCH_ORDER } from "./teeth";
+import { type Arch, MEAN_WIDTH, MOLAR_TO_MOLAR, ARCH_ORDER } from "./teeth";
 
 export function mmPerPx(cal: Calibration | undefined): number | null {
   if (!cal?.p1 || !cal.p2 || !cal.mm || cal.mm <= 0) return null;
@@ -14,9 +14,42 @@ export function mmPerPx(cal: Calibration | undefined): number | null {
   return cal.mm / px / mag;
 }
 
-/** Tooth widths for an arch: typed caliper values win over photo points. */
+export type ScaleSource = "ruler" | "tooth" | "estimate";
+
+/**
+ * Scale of an occlusal photo, best source first: a ruler in the photo, one tooth measured by caliper,
+ * or (least accurate) average tooth sizes over the traced teeth.
+ */
+export function archScale(model: ArchModel): { k: number; source: ScaleSource } | null {
+  const r = mmPerPx(model.calibration);
+  if (r != null) return { k: r, source: "ruler" };
+  const ref = model.refTooth;
+  if (ref && ref.mm > 0) {
+    const p = model.points[ref.tooth];
+    if (p?.m && p?.d) {
+      const px = dist(p.m, p.d);
+      if (px > 0) return { k: ref.mm / px, source: "tooth" };
+    }
+  }
+  if (model.estimateScale) {
+    let mm = 0;
+    let px = 0;
+    let n = 0;
+    for (const [t, p] of Object.entries(model.points)) {
+      const mean = MEAN_WIDTH[+t];
+      if (!mean || !p?.m || !p?.d) continue;
+      mm += mean;
+      px += dist(p.m, p.d);
+      n++;
+    }
+    if (n >= 4 && px > 0) return { k: mm / px, source: "estimate" };
+  }
+  return null;
+}
+
+/** Tooth widths for an arch, traced on the occlusal photo. Typed caliper values, when given, replace a tooth's photo width. */
 export function archWidths(model: ArchModel): Widths {
-  const scale = mmPerPx(model.calibration);
+  const scale = archScale(model)?.k ?? null;
   const out: Widths = {};
   const teeth = new Set<number>([...ARCH_ORDER.upper, ...ARCH_ORDER.lower]);
   for (const t of teeth) {
@@ -33,7 +66,7 @@ export function archWidths(model: ArchModel): Widths {
 
 export function archPerimeter(model: ArchModel): number | undefined {
   if (model.manualPerimeter != null && model.manualPerimeter > 0) return model.manualPerimeter;
-  const scale = mmPerPx(model.calibration);
+  const scale = archScale(model)?.k ?? null;
   if (scale == null || model.perimeterPoints.length < 2) return undefined;
   return smoothCurveLength(model.perimeterPoints) * scale;
 }
@@ -41,10 +74,39 @@ export function archPerimeter(model: ArchModel): number | undefined {
 export function archWidthMeasure(model: ArchModel, kind: "canine" | "premolar" | "molar"): number | undefined {
   const manual = model.manualArchWidths[kind];
   if (manual != null && manual > 0) return manual;
-  const scale = mmPerPx(model.calibration);
+  const scale = archScale(model)?.k ?? null;
   const pts = model.widthPoints[kind];
   if (scale == null || !pts) return undefined;
   return dist(pts[0], pts[1]) * scale;
+}
+
+/**
+ * Oblique photos shrink the posterior teeth, whose widths run front to back, against the incisors.
+ * Compares the traced first molar to central incisor ratio with the ratio of average sizes.
+ */
+export function perspectiveCheck(model: ArchModel, arch: Arch): { observed: number; expected: number; shortfall: number } | null {
+  const px = (t: number) => {
+    const p = model.points[t];
+    return p?.m && p?.d ? dist(p.m, p.d) : null;
+  };
+  const [m1, m2, i1, i2] = arch === "upper" ? [16, 26, 11, 21] : [46, 36, 41, 31];
+  const molars = [px(m1), px(m2)].filter((v): v is number => v != null);
+  const incisors = [px(i1), px(i2)].filter((v): v is number => v != null);
+  if (!molars.length || !incisors.length) return null;
+  const observed = molars.reduce((a, b) => a + b, 0) / molars.length / (incisors.reduce((a, b) => a + b, 0) / incisors.length);
+  const expected = MEAN_WIDTH[m1] / MEAN_WIDTH[i1];
+  return { observed, expected, shortfall: 1 - observed / expected };
+}
+
+/** Bolton is a ratio between the arches, so it is withheld when a width rests on an estimated photo scale. */
+function boltonFor(widths: Widths, visit: Visit): BoltonResult {
+  const estimated = (["upper", "lower"] as Arch[]).some((a) => {
+    const m = visit.models[a];
+    if (archScale(m)?.source !== "estimate") return false;
+    return MOLAR_TO_MOLAR[a].some((t) => !(m.manualWidths[t] > 0) && m.points[t]?.m && m.points[t]?.d);
+  });
+  if (estimated) return { overall: null, anterior: null, missing: [], blocked: "Needs a ruler or one caliper-measured tooth in each occlusal photo: estimated scales make the ratio meaningless." };
+  return bolton(widths);
 }
 
 export interface Analysis {
@@ -57,6 +119,8 @@ export interface Analysis {
   lower: ArchSpace;
   bolton: BoltonResult;
   pont: PontResult | null;
+  /** where each arch's photo scale came from; null when the arch photo is not scaled */
+  scaleSource: Record<Arch, ScaleSource | null>;
   archWidths: {
     upper: Partial<Record<"canine" | "premolar" | "molar", number>>;
     lower: Partial<Record<"canine" | "premolar" | "molar", number>>;
@@ -98,7 +162,8 @@ export function analyse(patient: Patient, visit: Visit, settings: Settings): Ana
     widths,
     upper,
     lower,
-    bolton: bolton(widths),
+    bolton: boltonFor(widths, visit),
+    scaleSource: { upper: archScale(visit.models.upper)?.source ?? null, lower: archScale(visit.models.lower)?.source ?? null },
     pont: pont(widths, upperArchWidths.premolar, upperArchWidths.molar),
     archWidths: { upper: upperArchWidths, lower: aw(lowerM) },
   };

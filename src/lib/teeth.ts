@@ -81,3 +81,18 @@ export const TOOTH_STATUSES: ToothStatus[] = [
   "root-treated",
   "crowned",
 ];
+
+/**
+ * Average mesiodistal crown widths, mm (Wheeler's Dental Anatomy).
+ * Used only to estimate a photo's scale when it has no ruler and no measured tooth.
+ */
+export const MEAN_WIDTH: Record<number, number> = (() => {
+  const upper = [8.5, 6.5, 7.5, 7.0, 6.5, 10.0, 9.0];
+  const lower = [5.0, 5.5, 7.0, 7.0, 7.0, 11.0, 10.5];
+  const out: Record<number, number> = {};
+  for (let i = 1; i <= 7; i++) {
+    out[10 + i] = out[20 + i] = upper[i - 1];
+    out[30 + i] = out[40 + i] = lower[i - 1];
+  }
+  return out;
+})();

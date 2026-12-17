@@ -1,13 +1,13 @@
 import { useMemo, useState } from "react";
 import { ImageCanvas, type CanvasLine, type CanvasPoint } from "../components/ImageCanvas";
 import { SpaceSummary } from "../components/SpaceSummary";
-import { useStore, useTask } from "../hooks";
+import { useImageUrl, useStore, useTask } from "../hooks";
 import { aiErrorMessage, aiToothPoints } from "../lib/ai";
-import { analyse, archPerimeter, archWidthMeasure, archWidths, mmPerPx } from "../lib/derive";
+import { analyse, archPerimeter, archScale, archWidthMeasure, archWidths, perspectiveCheck } from "../lib/derive";
 import { catmullRom, dist, type Pt } from "../lib/geometry";
 import { getImage } from "../lib/storage";
 import { type Arch, MOLAR_TO_MOLAR, toothName } from "../lib/teeth";
-import type { ArchModel } from "../lib/types";
+import { IMAGE_KIND_LABEL, type ArchModel, type ImageRef } from "../lib/types";
 
 type Mode = "calibrate" | "teeth" | "perimeter" | "canine" | "premolar" | "molar";
 type WidthKind = "canine" | "premolar" | "molar";
@@ -18,6 +18,17 @@ const WIDTH_HINT: Record<WidthKind, string> = {
   molar: "Intermolar width (Pont): upper, mesial pits of the first molars; lower, distobuccal cusp tips of the first molars.",
 };
 
+function PhotoChoice({ img, onPick }: { img: ImageRef; onPick: () => void }) {
+  const url = useImageUrl(img.id);
+  return (
+    <button type="button" className="thumb-pick" onClick={onPick}>
+      {url ? <img src={url} alt="" /> : <span className="muted small">Loading</span>}
+      <span className="small">{img.name}</span>
+      <span className="small muted">{IMAGE_KIND_LABEL[img.kind]}</span>
+    </button>
+  );
+}
+
 export function ModelsTab() {
   const { visit, patient, settings, updateVisit, apiKey } = useStore();
   const [arch, setArch] = useState<Arch>("upper");
@@ -26,9 +37,20 @@ export function ModelsTab() {
   const ai = useTask();
   const model = visit.models[arch];
   const teeth = MOLAR_TO_MOLAR[arch];
-  const candidates = visit.images.filter((i) => i.kind === (arch === "upper" ? "occlusal-upper" : "occlusal-lower") || i.kind === "other");
-  const img = visit.images.find((i) => i.id === model.imageId) ?? candidates[0];
-  const scale = mmPerPx(model.calibration);
+  const occlusalKind = arch === "upper" ? "occlusal-upper" : "occlusal-lower";
+  const photos = visit.images.filter((i) => i.kind !== "ceph" && i.kind !== "pano");
+  const candidates = [...photos.filter((i) => i.kind === occlusalKind), ...photos.filter((i) => i.kind !== occlusalKind)];
+  const img = visit.images.find((i) => i.id === model.imageId) ?? photos.find((i) => i.kind === occlusalKind);
+  const scaleInfo = archScale(model);
+  const scale = scaleInfo?.k ?? null;
+  const persp = perspectiveCheck(model, arch);
+  const [showCaliper, setShowCaliper] = useState(Object.keys(model.manualWidths).length > 0);
+  const pickImage = (id: string) =>
+    updateVisit((v) => {
+      v.models[arch].imageId = id;
+      const im = v.images.find((i) => i.id === id);
+      if (im && !im.kind.startsWith("occlusal")) im.kind = occlusalKind;
+    });
   const widths = archWidths(model);
   const perimeter = archPerimeter(model);
   const analysis = useMemo(() => analyse(patient, visit, settings), [patient, visit, settings]);
@@ -157,12 +179,12 @@ export function ModelsTab() {
             </button>
           ))}
         </div>
-        {candidates.length > 0 && (
+        {img && candidates.length > 1 && (
           <label className="field">
-            <span>Image</span>
-            <select value={img?.id ?? ""} onChange={(e) => upd((m) => void (m.imageId = e.target.value))}>
+            <span>{arch === "upper" ? "Upper" : "Lower"} occlusal photo</span>
+            <select value={img.id} onChange={(e) => pickImage(e.target.value)}>
               {candidates.map((c) => (
-                <option key={c.id} value={c.id}>{c.name}</option>
+                <option key={c.id} value={c.id}>{c.name} ({IMAGE_KIND_LABEL[c.kind]})</option>
               ))}
             </select>
           </label>
@@ -192,21 +214,71 @@ export function ModelsTab() {
             ))}
           />
         ) : (
-          <div className="viewer empty">
-            <div>
-              <p>No {arch} occlusal image. Upload a perpendicular occlusal photo or a flatbed scan of the cast with a ruler, or type caliper widths in the table.</p>
-            </div>
+          <div className="viewer empty" style={{ overflow: "auto" }}>
+            {photos.length ? (
+              <div className="stack" style={{ padding: 16 }}>
+                <p>Which photo is the {arch} occlusal view? Tooth sizes are traced on it.</p>
+                <div className="thumb-picks">
+                  {photos.map((p) => <PhotoChoice key={p.id} img={p} onPick={() => pickImage(p.id)} />)}
+                </div>
+              </div>
+            ) : (
+              <p>No photos yet. Upload the {arch} occlusal photo on the Records tab.</p>
+            )}
           </div>
         )}
         <div className="side">
           <section className="panel stack">
-            <h3>Calibration</h3>
-            {scale ? <p className="small"><span className="tag ok">Calibrated</span> {scale.toFixed(4)} mm/px</p> : <p className="small"><span className="tag mild">Not calibrated</span></p>}
-            <label className="field">
-              <span>Ruler distance (mm)</span>
-              <input type="number" min={1} step={0.5} value={model.calibration.mm ?? ""} onChange={(e) => upd((m) => void (m.calibration.mm = e.target.value === "" ? undefined : +e.target.value))} />
+            <h3>Photo scale</h3>
+            {scaleInfo ? (
+              <p className="small">
+                <span className={`tag ${scaleInfo.source === "estimate" ? "mild" : "ok"}`}>
+                  {scaleInfo.source === "ruler" ? "Ruler" : scaleInfo.source === "tooth" ? `Measured tooth ${model.refTooth?.tooth}` : "Estimated"}
+                </span>{" "}
+                {scaleInfo.k.toFixed(4)} mm/px
+              </p>
+            ) : (
+              <p className="small"><span className="tag mild">No scale yet</span> Widths in mm appear once the photo has a scale.</p>
+            )}
+            <details open={!scaleInfo || scaleInfo.source === "ruler"}>
+              <summary className="small">Ruler in the photo (most accurate)</summary>
+              <label className="field">
+                <span>Ruler distance (mm)</span>
+                <input type="number" min={1} step={0.5} value={model.calibration.mm ?? ""} onChange={(e) => upd((m) => void (m.calibration.mm = e.target.value === "" ? undefined : +e.target.value))} />
+              </label>
+              <p className="small muted">Use Calibrate and click two ruler marks held at the level of the occlusal plane.</p>
+            </details>
+            <details open={scaleInfo?.source === "tooth"}>
+              <summary className="small">No ruler: one tooth measured with a caliper</summary>
+              <div className="row">
+                <label className="field">
+                  <span>Tooth</span>
+                  <select value={model.refTooth?.tooth ?? ""} onChange={(e) => upd((m) => void (m.refTooth = e.target.value ? { tooth: +e.target.value, mm: m.refTooth?.mm ?? 0 } : undefined))}>
+                    <option value="">Choose</option>
+                    {teeth.map((t) => <option key={t} value={t}>{t}</option>)}
+                  </select>
+                </label>
+                <label className="field">
+                  <span>Width (mm)</span>
+                  <input type="number" min={0} step={0.1} value={model.refTooth?.mm || ""} disabled={!model.refTooth} onChange={(e) => upd((m) => void (m.refTooth = { tooth: m.refTooth!.tooth, mm: +e.target.value }))} />
+                </label>
+              </div>
+              <p className="small muted">Pick a tooth near the middle of the arch that is traced on the photo, ideally a premolar.</p>
+            </details>
+            <label className="small check">
+              <input type="checkbox" checked={!!model.estimateScale} onChange={(e) => upd((m) => void (m.estimateScale = e.target.checked || undefined))} /> No ruler and no measured tooth:
+              estimate the scale from average tooth sizes
             </label>
-            <p className="small muted">Intraoral mirror photos carry perspective error of several percent. Cast scans or caliper values are more accurate; typed widths override photo widths.</p>
+            {persp && Math.abs(persp.shortfall) > 0.15 && (
+              <div className="callout warn small">
+                This photo looks oblique. The first molars trace at {persp.observed.toFixed(2)}× the width of the central incisors; about {persp.expected.toFixed(2)}× is
+                expected. {persp.shortfall > 0
+                  ? `The posterior teeth look about ${(persp.shortfall * 100).toFixed(0)}% too small next to the incisors.`
+                  : `The incisors look about ${((1 - 1 / (1 - persp.shortfall)) * 100).toFixed(0)}% too small next to the molars.`}{" "}
+                Single tooth widths and Bolton are unreliable from this photo; alignment and arch length discrepancy are less affected. Retake with an occlusal mirror
+                held perpendicular to the occlusal plane, or measure the affected teeth with a caliper.
+              </div>
+            )}
           </section>
 
           <section className="panel stack">
@@ -223,7 +295,7 @@ export function ModelsTab() {
             )}
             <table>
               <thead>
-                <tr><th>Tooth</th><th className="r">Photo</th><th className="r">Caliper</th></tr>
+                <tr><th>Tooth</th><th className="r">From photo</th>{showCaliper && <th className="r">Caliper override</th>}</tr>
               </thead>
               <tbody>
                 {teeth.map((t) => {
@@ -235,8 +307,8 @@ export function ModelsTab() {
                         <button type="button" className="link" onClick={() => { setMode("teeth"); setCursor({ tooth: t, side: "m" }); }} title={toothName(t)}>{t}</button>
                         {unrev.has(t) && <span className="tag ai">AI</span>}
                       </td>
-                      <td className="r num">{photo != null ? photo.toFixed(1) : "–"}</td>
-                      <td className="r">
+                      <td className="r num">{photo != null ? photo.toFixed(1) : p?.m && p?.d ? <span className="small muted">needs scale</span> : "–"}</td>
+                      {showCaliper && <td className="r">
                         <input
                           type="number"
                           step={0.1}
@@ -249,12 +321,16 @@ export function ModelsTab() {
                           })}
                           style={{ width: 72 }}
                         />
-                      </td>
+                      </td>}
                     </tr>
                   );
                 })}
               </tbody>
             </table>
+            <label className="small check">
+              <input type="checkbox" checked={showCaliper} onChange={(e) => setShowCaliper(e.target.checked)} /> Show caliper override column (a typed value replaces the photo width
+              for that tooth)
+            </label>
           </section>
 
           <section className="panel stack">

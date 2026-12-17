@@ -94,6 +94,10 @@ export interface ArchModel {
   speeLeft?: number;
   speeRight?: number;
   aiUnreviewed: number[];
+  /** scale from one tooth measured by caliper, when the photo has no ruler */
+  refTooth?: { tooth: number; mm: number };
+  /** scale from average tooth sizes, when there is neither a ruler nor a measured tooth */
+  estimateScale?: boolean;
 }
 
 export type MolarClass = "I" | "II-half" | "II-full" | "III-half" | "III-full";

@@ -208,3 +208,46 @@ describe("treatment simulation", () => {
     expect(after).toBeGreaterThan(before);
   });
 });
+
+describe("occlusal photo scale", () => {
+  const model = () => {
+    const m = emptyVisit("v", "p", "Initial records", "T0").models.lower;
+    // a lower arch traced at 10 px per mm of the average widths, molars foreshortened to half
+    const widthsPx: Record<number, number> = { 46: 55, 45: 70, 44: 70, 43: 70, 42: 55, 41: 50, 31: 50, 32: 55, 33: 70, 34: 70, 35: 70, 36: 55 };
+    let x = 0;
+    for (const [t, w] of Object.entries(widthsPx)) {
+      m.points[+t] = { m: { x, y: 0 }, d: { x: x + w, y: 0 } };
+      x += w;
+    }
+    return m;
+  };
+
+  it("prefers a measured tooth, and estimates only when asked", async () => {
+    const { archScale } = await import("./derive");
+    const m = model();
+    expect(archScale(m)).toBeNull();
+    m.estimateScale = true;
+    expect(archScale(m)!.source).toBe("estimate");
+    m.refTooth = { tooth: 44, mm: 7.7 };
+    const s = archScale(m)!;
+    expect(s.source).toBe("tooth");
+    expect(s.k).toBeCloseTo(0.11, 5);
+  });
+
+  it("flags foreshortened molars", async () => {
+    const { perspectiveCheck } = await import("./derive");
+    const c = perspectiveCheck(model(), "lower")!;
+    expect(c.expected).toBeCloseTo(2.2, 5);
+    expect(c.observed).toBeCloseTo(1.1, 5);
+    expect(c.shortfall).toBeCloseTo(0.5, 5);
+  });
+
+  it("withholds Bolton when a width rests on an estimated scale", () => {
+    const v = emptyVisit("v", "p", "Initial records", "T0");
+    v.models.lower = model();
+    v.models.lower.estimateScale = true;
+    const a = analyse({ id: "p", name: "x", sex: "female", createdAt: "" } as Patient, v, { model: "m", normOverrides: {} });
+    expect(a.bolton.blocked).toBeTruthy();
+    expect(a.scaleSource.lower).toBe("estimate");
+  });
+});

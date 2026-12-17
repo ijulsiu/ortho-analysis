@@ -30,8 +30,8 @@ function ArchBlock({ s }: { s: ArchSpace }) {
   );
 }
 
-function BoltonRow({ name, p }: { name: string; p: BoltonPart | null }) {
-  if (!p) return <tr><td>{name}</td><td className="r muted small" colSpan={2}>widths incomplete</td></tr>;
+function BoltonRow({ name, p, blocked }: { name: string; p: BoltonPart | null; blocked?: string }) {
+  if (!p) return <tr><td>{name}</td><td className="r muted small" colSpan={2}>{blocked ? "needs a real scale" : "widths incomplete"}</td></tr>;
   return (
     <tr className={p.significant ? "mild" : ""}>
       <td>{name}</td>
@@ -47,16 +47,24 @@ export function SpaceSummary({ analysis }: { analysis: Analysis }) {
   return (
     <div className="stack">
       <h3>Space analysis</h3>
+      {(analysis.scaleSource.upper === "estimate" || analysis.scaleSource.lower === "estimate") && (
+        <div className="callout warn small">
+          {[analysis.scaleSource.upper === "estimate" && "Upper", analysis.scaleSource.lower === "estimate" && "Lower"].filter(Boolean).join(" and ")} photo scale is
+          estimated from average tooth sizes. Arch length discrepancy is approximate (tooth material and perimeter share the same scale, so the error is
+          roughly proportional); individual tooth widths are not reliable.
+        </div>
+      )}
       <ArchBlock s={upper} />
       <ArchBlock s={lower} />
       <div>
         <h4>Bolton tooth size ratio</h4>
         <table>
           <tbody>
-            <BoltonRow name="Overall (6–6)" p={bolton.overall} />
-            <BoltonRow name="Anterior (3–3)" p={bolton.anterior} />
+            <BoltonRow name="Overall (6–6)" p={bolton.overall} blocked={bolton.blocked} />
+            <BoltonRow name="Anterior (3–3)" p={bolton.anterior} blocked={bolton.blocked} />
           </tbody>
         </table>
+        {bolton.blocked && <p className="small muted">{bolton.blocked}</p>}
         {plans.map((pl) => (
           <div key={pl.part} className="callout stack" style={{ marginTop: 8 }}>
             <b>

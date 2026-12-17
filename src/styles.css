@@ -181,3 +181,9 @@ tr.marked td.v { color: var(--bad); font-weight: 600; }
 
 .patient-summary { max-width: 760px; font-size: 15px; line-height: 1.6; }
 .patient-summary h2 { margin-top: 8px; }
+
+.thumb-picks { display: grid; grid-template-columns: repeat(auto-fill, minmax(140px, 1fr)); gap: 10px; }
+.thumb-pick { display: flex; flex-direction: column; gap: 4px; align-items: stretch; text-align: left; padding: 6px; height: auto; white-space: normal; background: #1d2126; color: #e8ecef; border-color: #39414a; }
+.thumb-pick img { width: 100%; aspect-ratio: 1; object-fit: cover; border-radius: 4px; }
+.thumb-pick .muted { color: #b5bdc4; }
+.thumb-pick:hover, .thumb-pick:focus-visible { border-color: #5ec8d1; }
