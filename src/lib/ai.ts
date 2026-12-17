@@ -5,9 +5,9 @@ import { ARCH_ORDER, type Arch, TOOTH_STATUSES, type ToothStatus } from "./teeth
 import type { Clinical, ImageKind } from "./types";
 
 export const MODELS = [
-  { id: "claude-opus-5-5", label: "Claude Opus 5.5 (default)" },
-  { id: "claude-sonnet-5-5", label: "Claude Sonnet 5.5 (faster, lower cost)" },
-  { id: "claude-fable-5-2", label: "Claude Fable 5.2 (most capable, highest cost)" },
+  { id: "claude-opus-5-5", label: "Claude Opus 5.5 (bawaan)" },
+  { id: "claude-sonnet-5-5", label: "Claude Sonnet 5.5 (lebih cepat, lebih murah)" },
+  { id: "claude-fable-5-2", label: "Claude Fable 5.2 (paling mampu, paling mahal)" },
 ];
 
 /** High-resolution vision tier limits (Claude 4.7 and later). */
@@ -56,7 +56,7 @@ async function prepare(blob: Blob): Promise<Prepared> {
 }
 
 function client(apiKey: string) {
-  if (!apiKey) throw new Error("Add your Anthropic API key in Settings to use AI features.");
+  if (!apiKey) throw new Error("Tambahkan Anthropic API key Anda di Pengaturan untuk memakai fitur AI.");
   return new Anthropic({ apiKey, dangerouslyAllowBrowser: true });
 }
 
@@ -80,8 +80,8 @@ async function structured<T>(
     messages: [{ role: "user", content }],
   });
   const msg = await stream.finalMessage();
-  if (msg.stop_reason === "refusal") throw new Error("The model declined this request.");
-  if (msg.stop_reason === "max_tokens") throw new Error("The response was cut off. Try again.");
+  if (msg.stop_reason === "refusal") throw new Error("Model menolak permintaan ini.");
+  if (msg.stop_reason === "max_tokens") throw new Error("Respons terpotong. Coba lagi.");
   const text = msg.content.flatMap((b) => (b.type === "text" ? [b.text] : [])).join("");
   return JSON.parse(text) as T;
 }
@@ -200,7 +200,7 @@ export async function aiPanoReview(
     imageBlock(p),
     {
       type: "text",
-      text: "This is a panoramic radiograph. On a panoramic the patient's right is on the image left. For every permanent tooth FDI 11–48, give its status. Then write short findings relevant to orthodontic planning: third molar position and development, root length or resorption, missing or supernumerary teeth, retained deciduous teeth, caries or periapical lesions, bone level, condyles. Plain sentences, no markdown.",
+      text: "This is a panoramic radiograph. On a panoramic the patient's right is on the image left. For every permanent tooth FDI 11–48, give its status. Then write short findings relevant to orthodontic planning: third molar position and development, root length or resorption, missing or supernumerary teeth, retained deciduous teeth, caries or periapical lesions, bone level, condyles. Plain sentences, no markdown. Write the findings in Bahasa Indonesia using standard Indonesian dental terminology.",
     },
   ], schema);
   const teeth: Record<number, ToothStatus> = {};
@@ -242,7 +242,7 @@ export async function aiPhotoReview(
   };
   content.push({
     type: "text",
-    text: "From these clinical photos, estimate the occlusal and facial findings. Use 'unknown' when a photo does not show it. Overjet and overbite are rough estimates in mm, or null. In notes, list crowding, rotations, displaced or ectopic teeth, spacing, midline shifts, gingival and hygiene observations, in plain sentences.",
+    text: "From these clinical photos, estimate the occlusal and facial findings. Use 'unknown' when a photo does not show it. Overjet and overbite are rough estimates in mm, or null. In notes, list crowding, rotations, displaced or ectopic teeth, spacing, midline shifts, gingival and hygiene observations, in plain sentences. Write the notes in Bahasa Indonesia using standard Indonesian dental terminology.",
   });
   const out = await structured<Record<string, unknown>>(apiKey, model, content, schema, "medium");
   const pick = <T,>(v: unknown): T | undefined => (v === "unknown" || v == null ? undefined : (v as T));
@@ -277,21 +277,21 @@ export async function aiReport(apiKey: string, model: string, summary: string): 
     messages: [
       {
         role: "user",
-        content: `Below are the computed orthodontic records of one patient: cephalometric values with norms, space analysis, Bolton, clinical findings, panoramic findings and a rule-based extraction suggestion.\n\nWrite a case analysis for the orthodontist with these sections: Diagnosis summary; Problem list (skeletal, dental, soft tissue, transverse, vertical); Space and extraction assessment (agree or disagree with the rule-based suggestion and explain, name the teeth); Treatment objectives; Treatment options with pros and cons; Anchorage and retention; Records still needed. Point out inconsistent or implausible values that suggest a tracing error. Use plain text with section headings, short paragraphs and lists, no tables.\n\n${summary}`,
+        content: `Below are the computed orthodontic records of one patient: cephalometric values with norms, space analysis, Bolton, clinical findings, panoramic findings and a rule-based extraction suggestion.\n\nWrite a case analysis for the orthodontist with these sections: Diagnosis summary; Problem list (skeletal, dental, soft tissue, transverse, vertical); Space and extraction assessment (agree or disagree with the rule-based suggestion and explain, name the teeth); Treatment objectives; Treatment options with pros and cons; Anchorage and retention; Records still needed. Point out inconsistent or implausible values that suggest a tracing error. Use plain text with section headings, short paragraphs and lists, no tables. Write the whole analysis in Bahasa Indonesia using standard Indonesian orthodontic terminology (for example: maloklusi, berjejal, diastema, gigitan dalam, gigitan terbuka, penjangkaran, retraksi).\n\n${summary}`,
       },
     ],
   });
   const msg = await stream.finalMessage();
-  if (msg.stop_reason === "refusal") throw new Error("The model declined this request.");
+  if (msg.stop_reason === "refusal") throw new Error("Model menolak permintaan ini.");
   return msg.content.flatMap((b) => (b.type === "text" ? [b.text] : [])).join("");
 }
 
 export function aiErrorMessage(e: unknown): string {
-  if (e instanceof Anthropic.AuthenticationError) return "The API key was rejected. Check it in Settings.";
-  if (e instanceof Anthropic.PermissionDeniedError) return "This API key cannot use the selected model.";
-  if (e instanceof Anthropic.RateLimitError) return "Rate limited by the API. Wait a minute and try again.";
-  if (e instanceof Anthropic.BadRequestError) return `The API rejected the request: ${e.message}`;
-  if (e instanceof Anthropic.APIConnectionError) return "Could not reach the Anthropic API. Check the connection.";
+  if (e instanceof Anthropic.AuthenticationError) return "API key ditolak. Periksa di Pengaturan.";
+  if (e instanceof Anthropic.PermissionDeniedError) return "API key ini tidak bisa memakai model yang dipilih.";
+  if (e instanceof Anthropic.RateLimitError) return "Batas permintaan API tercapai. Tunggu sebentar lalu coba lagi.";
+  if (e instanceof Anthropic.BadRequestError) return `API menolak permintaan: ${e.message}`;
+  if (e instanceof Anthropic.APIConnectionError) return "Tidak bisa terhubung ke Anthropic API. Periksa koneksi.";
   if (e instanceof Anthropic.APIError) return `API error ${e.status}: ${e.message}`;
   if (e instanceof Error) return e.message;
   return String(e);

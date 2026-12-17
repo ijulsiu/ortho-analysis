@@ -25,29 +25,29 @@ export function PatientForm({ initial, onSave, onCancel, onDelete }: Props) {
         if (valid) onSave({ ...p, name: p.name.trim() });
       }}
     >
-      <h1>{initial ? "Edit patient" : "New patient"}</h1>
+      <h1>{initial ? "Ubah data pasien" : "Pasien baru"}</h1>
       <div className="formgrid">
         <label className="field">
-          <span>Name</span>
+          <span>Nama</span>
           <input required value={p.name} onChange={(e) => set("name", e.target.value)} />
         </label>
         <label className="field">
-          <span>Record number</span>
+          <span>Nomor rekam medis</span>
           <input value={p.recordNo ?? ""} onChange={(e) => set("recordNo", e.target.value)} />
         </label>
         <label className="field">
-          <span>Sex</span>
+          <span>Jenis kelamin</span>
           <select value={p.sex} onChange={(e) => set("sex", e.target.value as Sex)}>
-            <option value="female">Female</option>
-            <option value="male">Male</option>
+            <option value="female">Perempuan</option>
+            <option value="male">Laki-laki</option>
           </select>
         </label>
         <label className="field">
-          <span>Date of birth</span>
+          <span>Tanggal lahir</span>
           <input type="date" value={p.dob ?? ""} onChange={(e) => set("dob", e.target.value || undefined)} />
         </label>
         <label className="field">
-          <span>Age today, if no date of birth</span>
+          <span>Usia sekarang, bila tanggal lahir tidak diketahui</span>
           <input
             type="number"
             min={3}
@@ -59,24 +59,24 @@ export function PatientForm({ initial, onSave, onCancel, onDelete }: Props) {
         </label>
       </div>
       <label className="field">
-        <span>Chief complaint</span>
+        <span>Keluhan utama</span>
         <input value={p.chiefComplaint ?? ""} onChange={(e) => set("chiefComplaint", e.target.value)} />
       </label>
       <label className="field">
-        <span>Medical and dental history</span>
+        <span>Riwayat medis dan dental</span>
         <textarea value={p.medicalHistory ?? ""} onChange={(e) => set("medicalHistory", e.target.value)} />
       </label>
       <div className="row">
-        <button type="submit" className="primary" disabled={!valid}>Save</button>
-        <button type="button" onClick={onCancel}>Cancel</button>
+        <button type="submit" className="primary" disabled={!valid}>Simpan</button>
+        <button type="button" onClick={onCancel}>Batal</button>
         {onDelete && !confirmDelete && (
-          <button type="button" className="danger" onClick={() => setConfirmDelete(true)}>Delete patient</button>
+          <button type="button" className="danger" onClick={() => setConfirmDelete(true)}>Hapus pasien</button>
         )}
         {onDelete && confirmDelete && (
           <>
-            <span className="error small">Delete this patient and all visits? This cannot be undone.</span>
-            <button type="button" className="danger" onClick={onDelete}>Yes, delete</button>
-            <button type="button" onClick={() => setConfirmDelete(false)}>Keep</button>
+            <span className="error small">Hapus pasien ini beserta semua kunjungannya? Tindakan ini tidak bisa dibatalkan.</span>
+            <button type="button" className="danger" onClick={onDelete}>Ya, hapus</button>
+            <button type="button" onClick={() => setConfirmDelete(false)}>Jangan</button>
           </>
         )}
       </div>

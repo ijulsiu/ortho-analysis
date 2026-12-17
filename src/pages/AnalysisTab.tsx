@@ -12,12 +12,25 @@ import type { Patient, Visit } from "../lib/types";
 
 const DOMAINS: Finding["domain"][] = ["Skeletal", "Vertical", "Dental", "Transverse", "Soft tissue", "Space", "Growth", "Radiographic"];
 
+const DOMAIN_LABEL: Record<Finding["domain"], string> = {
+  Skeletal: "Skeletal",
+  Vertical: "Vertikal",
+  Dental: "Dental",
+  Transverse: "Transversal",
+  "Soft tissue": "Jaringan lunak",
+  Space: "Ruang",
+  Growth: "Pertumbuhan",
+  Radiographic: "Radiografis",
+};
+
+const LEVEL_LABEL: Record<Finding["level"], string> = { info: "info", minor: "ringan", major: "utama" };
+
 const DECISION_LABEL: Record<Diagnosis["decision"], string> = {
-  "insufficient data": "Insufficient data",
-  "non-extraction": "Non-extraction",
+  "insufficient data": "Data belum cukup",
+  "non-extraction": "Non-ekstraksi",
   borderline: "Borderline",
-  extraction: "Extraction indicated",
-  "surgical opinion": "Orthognathic opinion advised",
+  extraction: "Indikasi ekstraksi",
+  "surgical opinion": "Disarankan konsultasi bedah ortognatik",
 };
 
 /** Plain-text case summary for the AI report. No name or record number is included. */
@@ -64,17 +77,17 @@ export function AnalysisTab() {
   return (
     <div className="stack report">
       <div className="row noprint" style={{ justifyContent: "space-between" }}>
-        <div className="row" role="group" aria-label="Report type">
-          <button type="button" aria-pressed={view === "clinician"} className={view === "clinician" ? "primary" : ""} onClick={() => setView("clinician")}>Clinician report</button>
-          <button type="button" aria-pressed={view === "patient"} className={view === "patient" ? "primary" : ""} onClick={() => setView("patient")}>Patient summary</button>
+        <div className="row" role="group" aria-label="Jenis laporan">
+          <button type="button" aria-pressed={view === "clinician"} className={view === "clinician" ? "primary" : ""} onClick={() => setView("clinician")}>Laporan klinisi</button>
+          <button type="button" aria-pressed={view === "patient"} className={view === "patient" ? "primary" : ""} onClick={() => setView("patient")}>Ringkasan untuk pasien</button>
           {view === "patient" && (
-            <select aria-label="Summary language" value={lang} onChange={(e) => setLang(e.target.value as Lang)}>
+            <select aria-label="Bahasa ringkasan" value={lang} onChange={(e) => setLang(e.target.value as Lang)}>
               <option value="id">Bahasa Indonesia</option>
-              <option value="en">English</option>
+              <option value="en">Bahasa Inggris</option>
             </select>
           )}
         </div>
-        <button type="button" onClick={() => window.print()}>Print or save as PDF</button>
+        <button type="button" onClick={() => window.print()}>Cetak atau simpan PDF</button>
       </div>
       {view === "patient" ? (
         <PatientSummary patient={patient} visit={visit} a={a} d={d} lang={lang} />
@@ -87,14 +100,14 @@ export function AnalysisTab() {
         <p className="muted">{patient.name} · {visit.label} · {visit.date} · {d.growth}</p>
         {d.dataGaps.length > 0 && (
           <div className="callout warn">
-            <b>Incomplete records.</b> The conclusions below use only what is available.
+            <b>Data belum lengkap.</b> Kesimpulan di bawah hanya memakai data yang tersedia.
             <ul>{d.dataGaps.map((g) => <li key={g}>{g}</li>)}</ul>
           </div>
         )}
       </section>
 
       <section className="panel stack">
-        <h2>Extraction assessment</h2>
+        <h2>Penilaian ekstraksi</h2>
         <div className={`callout ${decisionClass}`}>
           <b>{DECISION_LABEL[d.decision]}</b>
           <ul>{d.decisionReasons.map((r) => <li key={r}>{r}</li>)}</ul>
@@ -110,7 +123,7 @@ export function AnalysisTab() {
                 {(["upper", "lower"] as const).map((arch) =>
                   o.anchorage[arch] ? (
                     <p key={arch} className="small">
-                      <b>{arch === "upper" ? "Upper" : "Lower"}:</b> space gained {o.gained[arch] != null ? `${o.gained[arch]!.toFixed(1)} mm` : "unknown (widths missing)"}. {o.anchorage[arch]}
+                      <b>{arch === "upper" ? "Rahang atas" : "Rahang bawah"}:</b> ruang yang didapat {o.gained[arch] != null ? `${o.gained[arch]!.toFixed(1)} mm` : "belum diketahui (lebar gigi belum ada)"}. {o.anchorage[arch]}
                     </p>
                   ) : null,
                 )}
@@ -120,28 +133,28 @@ export function AnalysisTab() {
         )}
         {d.alternatives.length > 0 && (
           <div>
-            <h4>Alternatives and sequencing</h4>
+            <h4>Alternatif dan urutan perawatan</h4>
             <ul>{d.alternatives.map((x) => <li key={x}>{x}</li>)}</ul>
           </div>
         )}
         <div>
-          <h4>Cautions</h4>
+          <h4>Perhatian</h4>
           <ul>{d.cautions.map((x) => <li key={x}>{x}</li>)}</ul>
         </div>
       </section>
 
       <section className="panel stack">
-        <h2>Problem list</h2>
+        <h2>Daftar masalah</h2>
         {DOMAINS.map((dom) => {
           const fs = d.findings.filter((f) => f.domain === dom);
           if (!fs.length) return null;
           return (
             <div key={dom}>
-              <h4>{dom}</h4>
+              <h4>{DOMAIN_LABEL[dom]}</h4>
               <ul>
                 {fs.map((f) => (
                   <li key={f.text}>
-                    {f.level !== "info" && <span className={`tag ${f.level}`}>{f.level}</span>} {f.text}
+                    {f.level !== "info" && <span className={`tag ${f.level}`}>{LEVEL_LABEL[f.level]}</span>} {f.text}
                   </li>
                 ))}
               </ul>
@@ -152,10 +165,10 @@ export function AnalysisTab() {
 
       <div className="grid2">
         <section className="panel">
-          <h2>Cephalometric analysis</h2>
+          <h2>Analisis sefalometri</h2>
           <p className="small muted">
-            Norms: {presetOf(settings).label}
-            {Object.keys(settings.normOverrides).length > 0 && `, ${Object.keys(settings.normOverrides).length} of your overrides`}. Change in Settings.
+            Norma: {presetOf(settings).label}
+            {Object.keys(settings.normOverrides).length > 0 && `, ${Object.keys(settings.normOverrides).length} penimpaan Anda`}. Ubah di Pengaturan.
           </p>
           <MeasureTable results={a.ceph} />
         </section>
@@ -166,21 +179,21 @@ export function AnalysisTab() {
 
       <section className="panel stack">
         <div className="row noprint" style={{ justifyContent: "space-between" }}>
-          <h2>AI case review</h2>
+          <h2>Telaah kasus oleh AI</h2>
           <button type="button" className="ai" disabled={ai.busy || !apiKey} onClick={runReport}>
-            {ai.busy ? "Writing review…" : visit.aiReport ? "Regenerate" : "Generate AI review"}
+            {ai.busy ? "Menulis telaah…" : visit.aiReport ? "Buat ulang" : "Buat telaah AI"}
           </button>
         </div>
-        <p className="small muted noprint">Sends the computed values above, without the patient's name, to the selected model. It cross-checks the rule-based plan and flags implausible values.</p>
-        {!apiKey && <p className="small muted noprint">Add an API key in Settings to enable.</p>}
+        <p className="small muted noprint">Mengirim nilai hasil hitung di atas, tanpa nama pasien, ke model yang dipilih. AI memeriksa silang rencana berbasis aturan dan menandai nilai yang tidak masuk akal.</p>
+        {!apiKey && <p className="small muted noprint">Tambahkan API key di Pengaturan untuk mengaktifkan.</p>}
         {ai.error && <p className="error" role="alert">{ai.error}</p>}
         {visit.aiReport ? (
           <>
-            <p className="small muted">Generated {new Date(visit.aiReport.createdAt).toLocaleString()} by {visit.aiReport.model}. Review before use.</p>
+            <p className="small muted">Dibuat {new Date(visit.aiReport.createdAt).toLocaleString("id-ID")} oleh {visit.aiReport.model}. Periksa sebelum dipakai.</p>
             <pre>{visit.aiReport.text}</pre>
           </>
         ) : (
-          <p className="muted">No AI review for this visit.</p>
+          <p className="muted">Belum ada telaah AI untuk kunjungan ini.</p>
         )}
       </section>
       </>

@@ -29,6 +29,18 @@ export interface Norm {
 
 export type AnalysisGroup = "Steiner" | "Eastman" | "Downs" | "Tweed" | "McNamara" | "Wits" | "Jarabak / vertical" | "Dental" | "Soft tissue";
 
+export const GROUP_LABEL: Record<AnalysisGroup, string> = {
+  Steiner: "Steiner",
+  Eastman: "Eastman",
+  Downs: "Downs",
+  Tweed: "Tweed",
+  McNamara: "McNamara",
+  Wits: "Wits",
+  "Jarabak / vertical": "Jarabak / vertikal",
+  Dental: "Dental",
+  "Soft tissue": "Jaringan lunak",
+};
+
 export interface MeasureDef {
   id: string;
   label: string;
@@ -115,175 +127,175 @@ export const MEASURES: MeasureDef[] = [
   {
     id: "SNA", label: "SNA", group: "Steiner", unit: "°", requires: ["S", "N", "A"], norm: fixed(82, 2),
     compute: ({ lm }) => angleAt(lm.S!, lm.N!, lm.A!),
-    low: "Maxilla retrusive relative to cranial base", high: "Maxilla protrusive relative to cranial base",
+    low: "Maksila retrusif terhadap basis kranii", high: "Maksila protrusif terhadap basis kranii",
   },
   {
     id: "SNB", label: "SNB", group: "Steiner", unit: "°", requires: ["S", "N", "B"], norm: fixed(80, 2),
     compute: ({ lm }) => angleAt(lm.S!, lm.N!, lm.B!),
-    low: "Mandible retrusive relative to cranial base", high: "Mandible protrusive relative to cranial base",
+    low: "Mandibula retrusif terhadap basis kranii", high: "Mandibula protrusif terhadap basis kranii",
   },
   {
     id: "ANB", label: "ANB", group: "Steiner", unit: "°", requires: ["S", "N", "A", "B"], norm: fixed(2, 2),
     compute: ({ lm }) => angleAt(lm.S!, lm.N!, lm.A!) - angleAt(lm.S!, lm.N!, lm.B!),
-    low: "Skeletal Class III tendency", high: "Skeletal Class II tendency",
+    low: "Kecenderungan skeletal Kelas III", high: "Kecenderungan skeletal Kelas II",
   },
   {
     id: "SN-GoGn", label: "SN–GoGn", group: "Steiner", unit: "°", requires: ["S", "N", "Go", "Gn"], norm: fixed(32, 5),
     compute: ({ lm }) => lineAngle(lm.S!, lm.N!, lm.Go!, lm.Gn!),
-    low: "Low mandibular plane (hypodivergent)", high: "Steep mandibular plane (hyperdivergent)",
+    low: "Bidang mandibula landai (hipodivergen)", high: "Bidang mandibula curam (hiperdivergen)",
   },
   {
-    id: "SN-OP", label: "SN–Occlusal plane", group: "Steiner", unit: "°", requires: ["S", "N", "OPm", "OPp"], norm: fixed(14, 4),
+    id: "SN-OP", label: "SN–Bidang oklusal", group: "Steiner", unit: "°", requires: ["S", "N", "OPm", "OPp"], norm: fixed(14, 4),
     compute: ({ lm }) => lineAngle(lm.S!, lm.N!, lm.OPm!, lm.OPp!),
-    low: "Flat occlusal plane", high: "Steep occlusal plane",
+    low: "Bidang oklusal datar", high: "Bidang oklusal curam",
   },
   {
-    id: "U1-NA-deg", label: "U1–NA (angle)", group: "Steiner", unit: "°", requires: ["N", "A", "UIT", "UIA"], norm: fixed(22, 5),
+    id: "U1-NA-deg", label: "U1–NA (sudut)", group: "Steiner", unit: "°", requires: ["N", "A", "UIT", "UIA"], norm: fixed(22, 5),
     compute: ({ lm }) => lineAngle(lm.N!, lm.A!, lm.UIA!, lm.UIT!),
-    low: "Upper incisor retroclined", high: "Upper incisor proclined",
+    low: "Insisif atas retroklinasi", high: "Insisif atas proklinasi",
   },
   {
-    id: "U1-NA-mm", label: "U1–NA (distance)", group: "Steiner", unit: "mm", requires: ["N", "A", "UIT"], norm: fixed(4, 2),
+    id: "U1-NA-mm", label: "U1–NA (jarak)", group: "Steiner", unit: "mm", requires: ["N", "A", "UIT"], norm: fixed(4, 2),
     compute: (ctx) => mm(ctx, anteriorDistance(ctx.lm, ctx.lm.UIT!, ctx.lm.N!, ctx.lm.A!)),
-    low: "Upper incisor retrusive", high: "Upper incisor protrusive",
+    low: "Insisif atas retrusif", high: "Insisif atas protrusif",
   },
   {
-    id: "L1-NB-deg", label: "L1–NB (angle)", group: "Steiner", unit: "°", requires: ["N", "B", "LIT", "LIA"], norm: fixed(25, 5),
+    id: "L1-NB-deg", label: "L1–NB (sudut)", group: "Steiner", unit: "°", requires: ["N", "B", "LIT", "LIA"], norm: fixed(25, 5),
     compute: ({ lm }) => lineAngle(lm.N!, lm.B!, lm.LIA!, lm.LIT!),
-    low: "Lower incisor retroclined", high: "Lower incisor proclined",
+    low: "Insisif bawah retroklinasi", high: "Insisif bawah proklinasi",
   },
   {
-    id: "L1-NB-mm", label: "L1–NB (distance)", group: "Steiner", unit: "mm", requires: ["N", "B", "LIT"], norm: fixed(4, 2),
+    id: "L1-NB-mm", label: "L1–NB (jarak)", group: "Steiner", unit: "mm", requires: ["N", "B", "LIT"], norm: fixed(4, 2),
     compute: (ctx) => mm(ctx, anteriorDistance(ctx.lm, ctx.lm.LIT!, ctx.lm.N!, ctx.lm.B!)),
-    low: "Lower incisor retrusive", high: "Lower incisor protrusive",
+    low: "Insisif bawah retrusif", high: "Insisif bawah protrusif",
   },
   {
     id: "Pog-NB", label: "Pog–NB (Holdaway)", group: "Steiner", unit: "mm", requires: ["N", "B", "Pog"], norm: () => null,
     compute: (ctx) => mm(ctx, anteriorDistance(ctx.lm, ctx.lm.Pog!, ctx.lm.N!, ctx.lm.B!)),
-    low: "", high: "", note: "Holdaway ratio: ideally L1–NB ≈ Pog–NB.",
+    low: "", high: "", note: "Rasio Holdaway: idealnya L1–NB ≈ Pog–NB.",
   },
   {
-    id: "Interincisal", label: "Interincisal angle", group: "Steiner", unit: "°", requires: ["UIT", "UIA", "LIT", "LIA"], norm: fixed(131, 6),
+    id: "Interincisal", label: "Sudut interinsisal", group: "Steiner", unit: "°", requires: ["UIT", "UIA", "LIT", "LIA"], norm: fixed(131, 6),
     compute: ({ lm }) => angleBetween(sub(lm.UIA!, lm.UIT!), sub(lm.LIA!, lm.LIT!)),
-    low: "Incisors proclined (bimaxillary protrusion)", high: "Incisors upright (deep bite tendency)",
+    low: "Insisif proklinasi (protrusi bimaksiler)", high: "Insisif tegak (kecenderungan gigitan dalam)",
   },
   // Downs
   {
-    id: "FacialAngle", label: "Facial angle (FH–NPog)", group: "Downs", unit: "°", requires: ["Po", "Or", "N", "Pog"], norm: fixed(87.8, 3.6),
+    id: "FacialAngle", label: "Sudut fasial (FH–NPog)", group: "Downs", unit: "°", requires: ["Po", "Or", "N", "Pog"], norm: fixed(87.8, 3.6),
     compute: ({ lm }) => angleBetween(sub(lm.Po!, lm.Or!), sub(lm.Pog!, lm.N!)),
-    low: "Retrusive chin", high: "Prominent chin",
+    low: "Dagu retrusif", high: "Dagu menonjol",
   },
   {
-    id: "Convexity", label: "Angle of convexity (N-A-Pog)", group: "Downs", unit: "°", requires: ["N", "A", "Pog"], norm: fixed(0, 5.1),
+    id: "Convexity", label: "Sudut konveksitas (N-A-Pog)", group: "Downs", unit: "°", requires: ["N", "A", "Pog"], norm: fixed(0, 5.1),
     compute: ({ lm }) => {
       const a = 180 - angleAt(lm.N!, lm.A!, lm.Pog!);
       return anteriorDistance(lm, lm.A!, lm.N!, lm.Pog!) >= 0 ? a : -a;
     },
-    low: "Concave skeletal profile", high: "Convex skeletal profile",
+    low: "Profil skeletal cekung", high: "Profil skeletal cembung",
   },
   {
-    id: "AB-plane", label: "A-B plane angle", group: "Downs", unit: "°", requires: ["N", "Pog", "A", "B"], norm: fixed(-4.6, 3.7),
+    id: "AB-plane", label: "Sudut bidang A-B", group: "Downs", unit: "°", requires: ["N", "Pog", "A", "B"], norm: fixed(-4.6, 3.7),
     compute: ({ lm }) => {
       const a = lineAngle(lm.A!, lm.B!, lm.N!, lm.Pog!);
       const dA = anteriorDistance(lm, lm.A!, lm.N!, lm.Pog!);
       const dB = anteriorDistance(lm, lm.B!, lm.N!, lm.Pog!);
       return dA > dB ? -a : a;
     },
-    low: "Class II apical base relation", high: "Class III apical base relation",
+    low: "Relasi basis apikal Kelas II", high: "Relasi basis apikal Kelas III",
   },
   {
-    id: "Y-axis", label: "Y-axis (FH–SGn)", group: "Downs", unit: "°", requires: ["Po", "Or", "S", "Gn"], norm: fixed(59.4, 3.8),
+    id: "Y-axis", label: "Sumbu Y (FH–SGn)", group: "Downs", unit: "°", requires: ["Po", "Or", "S", "Gn"], norm: fixed(59.4, 3.8),
     compute: ({ lm }) => angleBetween(sub(lm.Or!, lm.Po!), sub(lm.Gn!, lm.S!)),
-    low: "Horizontal growth pattern", high: "Vertical growth pattern",
+    low: "Pola pertumbuhan horizontal", high: "Pola pertumbuhan vertikal",
   },
   {
-    id: "FH-OP", label: "Cant of occlusal plane (FH–OP)", group: "Downs", unit: "°", requires: ["Po", "Or", "OPm", "OPp"], norm: fixed(9.3, 3.8),
+    id: "FH-OP", label: "Kemiringan bidang oklusal (FH–OP)", group: "Downs", unit: "°", requires: ["Po", "Or", "OPm", "OPp"], norm: fixed(9.3, 3.8),
     compute: ({ lm }) => lineAngle(lm.Po!, lm.Or!, lm.OPm!, lm.OPp!),
-    low: "Flat occlusal plane", high: "Steep occlusal plane",
+    low: "Bidang oklusal datar", high: "Bidang oklusal curam",
   },
   {
     id: "U1-APog", label: "U1–APog", group: "Downs", unit: "mm", requires: ["A", "Pog", "UIT"], norm: fixed(2.7, 1.8),
     compute: (ctx) => mm(ctx, anteriorDistance(ctx.lm, ctx.lm.UIT!, ctx.lm.A!, ctx.lm.Pog!)),
-    low: "Upper incisor retrusive", high: "Upper incisor protrusive",
+    low: "Insisif atas retrusif", high: "Insisif atas protrusif",
   },
   // Eastman
   {
-    id: "MMPA", label: "MMPA (maxillary–mandibular planes)", group: "Eastman", unit: "°", requires: ["ANS", "PNS", "Go", "Me"], norm: fixed(27, 5),
+    id: "MMPA", label: "MMPA (bidang maksila–mandibula)", group: "Eastman", unit: "°", requires: ["ANS", "PNS", "Go", "Me"], norm: fixed(27, 5),
     compute: ({ lm }) => lineAngle(lm.ANS!, lm.PNS!, lm.Go!, lm.Me!),
-    low: "Low angle (hypodivergent)", high: "High angle (hyperdivergent)",
+    low: "Sudut rendah (hipodivergen)", high: "Sudut tinggi (hiperdivergen)",
   },
   {
-    id: "ANB-corr", label: "ANB, Eastman-corrected", group: "Eastman", unit: "°", requires: ["S", "N", "A", "B", "ANS", "PNS"], norm: fixed(3, 2),
+    id: "ANB-corr", label: "ANB, koreksi Eastman", group: "Eastman", unit: "°", requires: ["S", "N", "A", "B", "ANS", "PNS"], norm: fixed(3, 2),
     compute: eastmanAnb,
-    low: "Skeletal Class III tendency", high: "Skeletal Class II tendency",
-    note: "ANB minus 0.5° for each degree SNA is above 81° (plus 0.5° for each degree below). Shown only when SN–maxillary plane is 5–11°.",
+    low: "Kecenderungan skeletal Kelas III", high: "Kecenderungan skeletal Kelas II",
+    note: "ANB dikurangi 0,5° untuk tiap derajat SNA di atas 81° (ditambah 0,5° untuk tiap derajat di bawahnya). Hanya ditampilkan bila SN–bidang maksila 5–11°.",
   },
   // Tweed
   {
     id: "FMA", label: "FMA (FH–MP)", group: "Tweed", unit: "°", requires: ["Po", "Or", "Go", "Me"], norm: fixed(25, 4),
     compute: ({ lm }) => lineAngle(lm.Po!, lm.Or!, lm.Go!, lm.Me!),
-    low: "Low angle (hypodivergent)", high: "High angle (hyperdivergent)",
+    low: "Sudut rendah (hipodivergen)", high: "Sudut tinggi (hiperdivergen)",
   },
   {
     id: "IMPA", label: "IMPA (L1–MP)", group: "Tweed", unit: "°", requires: ["Go", "Me", "LIT", "LIA"], norm: fixed(90, 5),
     compute: ({ lm }) => angleBetween(sub(lm.LIT!, lm.LIA!), sub(lm.Go!, lm.Me!)),
-    low: "Lower incisor retroclined", high: "Lower incisor proclined",
+    low: "Insisif bawah retroklinasi", high: "Insisif bawah proklinasi",
   },
   {
     id: "FMIA", label: "FMIA (L1–FH)", group: "Tweed", unit: "°", requires: ["Po", "Or", "Go", "Me", "LIT", "LIA"], norm: fixed(65, 5),
     compute: ({ lm }) =>
       180 - lineAngle(lm.Po!, lm.Or!, lm.Go!, lm.Me!) - angleBetween(sub(lm.LIT!, lm.LIA!), sub(lm.Go!, lm.Me!)),
-    low: "Lower incisor proclined relative to FH", high: "Lower incisor upright relative to FH",
+    low: "Insisif bawah proklinasi terhadap FH", high: "Insisif bawah tegak terhadap FH",
   },
   // Dental (additional)
   {
     id: "U1-SN", label: "U1–SN", group: "Dental", unit: "°", requires: ["S", "N", "UIT", "UIA"], norm: fixed(103, 6),
     compute: ({ lm }) => angleBetween(sub(lm.UIT!, lm.UIA!), sub(lm.S!, lm.N!)),
-    low: "Upper incisor retroclined", high: "Upper incisor proclined",
+    low: "Insisif atas retroklinasi", high: "Insisif atas proklinasi",
   },
   {
-    id: "U1-PP", label: "U1–Palatal plane", group: "Dental", unit: "°", requires: ["ANS", "PNS", "UIT", "UIA"], norm: fixed(110, 5),
+    id: "U1-PP", label: "U1–Bidang palatal", group: "Dental", unit: "°", requires: ["ANS", "PNS", "UIT", "UIA"], norm: fixed(110, 5),
     compute: ({ lm }) => angleBetween(sub(lm.UIT!, lm.UIA!), sub(lm.PNS!, lm.ANS!)),
-    low: "Upper incisor retroclined", high: "Upper incisor proclined",
+    low: "Insisif atas retroklinasi", high: "Insisif atas proklinasi",
   },
   {
-    id: "Molar-OP", label: "Molar relation on ceph (U6–L6 along OP)", group: "Dental", unit: "mm", requires: ["U6", "L6", "OPm", "OPp"], norm: fixed(-2.5, 1.5),
+    id: "Molar-OP", label: "Relasi molar pada sefalogram (U6–L6 sepanjang OP)", group: "Dental", unit: "mm", requires: ["U6", "L6", "OPm", "OPp"], norm: fixed(-2.5, 1.5),
     compute: (ctx) => {
       const { lm } = ctx;
       return mm(ctx, projectScalar(lm.U6!, lm.OPm!, lm.OPp!) - projectScalar(lm.L6!, lm.OPm!, lm.OPp!));
     },
-    low: "Upper molar distal to lower (Class III molar tendency)", high: "Upper molar mesial to lower (Class II molar tendency)",
-    note: "Class I: upper mesiobuccal cusp about 2–3 mm distal to the lower mesiobuccal cusp. Confirm clinically.",
+    low: "Molar atas di distal molar bawah (kecenderungan molar Kelas III)", high: "Molar atas di mesial molar bawah (kecenderungan molar Kelas II)",
+    note: "Kelas I: tonjol mesiobukal atas sekitar 2–3 mm di distal tonjol mesiobukal bawah. Konfirmasi secara klinis.",
   },
   // McNamara
   {
-    id: "A-Nperp", label: "A to N-perpendicular", group: "McNamara", unit: "mm", requires: ["Po", "Or", "N", "A"], norm: fixed(1, 2),
+    id: "A-Nperp", label: "A ke N-perpendikular", group: "McNamara", unit: "mm", requires: ["Po", "Or", "N", "A"], norm: fixed(1, 2),
     compute: (ctx) => mm(ctx, dot(sub(ctx.lm.A!, ctx.lm.N!), fhAnterior(ctx.lm))),
-    low: "Maxilla retrusive", high: "Maxilla protrusive",
+    low: "Maksila retrusif", high: "Maksila protrusif",
   },
   {
-    id: "Pog-Nperp", label: "Pog to N-perpendicular", group: "McNamara", unit: "mm", requires: ["Po", "Or", "N", "Pog"],
+    id: "Pog-Nperp", label: "Pog ke N-perpendikular", group: "McNamara", unit: "mm", requires: ["Po", "Or", "N", "Pog"],
     // McNamara 1984: mixed dentition -8 to -6 mm, adult female -4 to 0 mm, adult male -2 to +2 mm
     norm: (ctx) => (ctx.ageYears != null && ctx.ageYears < 12 ? { mean: -7, sd: 2 } : ctx.sex === "male" ? { mean: 0, sd: 2 } : { mean: -2, sd: 2 }),
     compute: (ctx) => mm(ctx, dot(sub(ctx.lm.Pog!, ctx.lm.N!), fhAnterior(ctx.lm))),
-    low: "Mandible retrusive", high: "Mandible protrusive",
+    low: "Mandibula retrusif", high: "Mandibula protrusif",
   },
   {
-    id: "Co-A", label: "Effective midface length (Co–A)", group: "McNamara", unit: "mm", requires: ["Co", "A"], norm: () => null,
-    compute: coA, low: "", high: "", note: "Reference value for the mandibular length and LAFH norms below.",
+    id: "Co-A", label: "Panjang midface efektif (Co–A)", group: "McNamara", unit: "mm", requires: ["Co", "A"], norm: () => null,
+    compute: coA, low: "", high: "", note: "Nilai acuan untuk norma panjang mandibula dan LAFH di bawah.",
   },
   {
-    id: "Co-Gn", label: "Effective mandibular length (Co–Gn)", group: "McNamara", unit: "mm", requires: ["Co", "Gn", "A"],
+    id: "Co-Gn", label: "Panjang mandibula efektif (Co–Gn)", group: "McNamara", unit: "mm", requires: ["Co", "Gn", "A"],
     norm: (ctx) => {
       const ca = coA(ctx);
       return ca == null ? null : { mean: mcnamaraExpected(ca).coGn, sd: 3 };
     },
     compute: (ctx) => (ctx.lm.Co && ctx.lm.Gn ? mm(ctx, dist(ctx.lm.Co, ctx.lm.Gn)) : null),
-    low: "Mandible short for the midface", high: "Mandible long for the midface",
-    note: "Norm is the McNamara value expected for this patient's Co–A.",
+    low: "Mandibula pendek dibanding midface", high: "Mandibula panjang dibanding midface",
+    note: "Norma adalah nilai McNamara yang diharapkan untuk Co–A pasien ini.",
   },
   {
-    id: "MMdiff", label: "Maxillomandibular differential", group: "McNamara", unit: "mm", requires: ["Co", "Gn", "A"],
+    id: "MMdiff", label: "Selisih maksilomandibular", group: "McNamara", unit: "mm", requires: ["Co", "Gn", "A"],
     norm: (ctx) => {
       const ca = coA(ctx);
       return ca == null ? null : { mean: mcnamaraExpected(ca).coGn - ca, sd: 3 };
@@ -292,102 +304,102 @@ export const MEASURES: MeasureDef[] = [
       const { lm } = ctx;
       return mm(ctx, dist(lm.Co!, lm.Gn!) - dist(lm.Co!, lm.A!));
     },
-    low: "Small differential (Class II tendency)", high: "Large differential (Class III tendency)",
+    low: "Selisih kecil (kecenderungan Kelas II)", high: "Selisih besar (kecenderungan Kelas III)",
   },
   {
-    id: "LAFH", label: "Lower anterior face height (ANS–Me)", group: "McNamara", unit: "mm", requires: ["ANS", "Me", "Co", "A"],
+    id: "LAFH", label: "Tinggi wajah anterior bawah (ANS–Me)", group: "McNamara", unit: "mm", requires: ["ANS", "Me", "Co", "A"],
     norm: (ctx) => {
       const ca = coA(ctx);
       return ca == null ? null : { mean: mcnamaraExpected(ca).lafh, sd: 3 };
     },
     compute: (ctx) => mm(ctx, dist(ctx.lm.ANS!, ctx.lm.Me!)),
-    low: "Short lower face", high: "Long lower face",
+    low: "Wajah bawah pendek", high: "Wajah bawah panjang",
   },
   {
-    id: "U1-Avert", label: "U1 to A-vertical", group: "McNamara", unit: "mm", requires: ["Po", "Or", "A", "UIT"], norm: fixed(5, 1),
+    id: "U1-Avert", label: "U1 ke A-vertikal", group: "McNamara", unit: "mm", requires: ["Po", "Or", "A", "UIT"], norm: fixed(5, 1),
     compute: (ctx) => mm(ctx, dot(sub(ctx.lm.UIT!, ctx.lm.A!), fhAnterior(ctx.lm))),
-    low: "Upper incisor retrusive", high: "Upper incisor protrusive",
+    low: "Insisif atas retrusif", high: "Insisif atas protrusif",
   },
   {
-    id: "L1-APog", label: "L1 to APog", group: "McNamara", unit: "mm", requires: ["A", "Pog", "LIT"], norm: fixed(2, 1.5),
+    id: "L1-APog", label: "L1 ke APog", group: "McNamara", unit: "mm", requires: ["A", "Pog", "LIT"], norm: fixed(2, 1.5),
     compute: (ctx) => mm(ctx, anteriorDistance(ctx.lm, ctx.lm.LIT!, ctx.lm.A!, ctx.lm.Pog!)),
-    low: "Lower incisor retrusive", high: "Lower incisor protrusive",
+    low: "Insisif bawah retrusif", high: "Insisif bawah protrusif",
   },
   // Wits
   {
-    id: "Wits", label: "Wits appraisal (AO–BO)", group: "Wits", unit: "mm", requires: ["A", "B", "OPm", "OPp"],
+    id: "Wits", label: "Analisis Wits (AO–BO)", group: "Wits", unit: "mm", requires: ["A", "B", "OPm", "OPp"],
     norm: (ctx) => (ctx.sex === "male" ? { mean: -1, sd: 2 } : { mean: 0, sd: 2 }),
     compute: (ctx) => {
       const { lm } = ctx;
       return mm(ctx, projectScalar(lm.A!, lm.OPm!, lm.OPp!) - projectScalar(lm.B!, lm.OPm!, lm.OPp!));
     },
-    low: "Skeletal Class III jaw relation", high: "Skeletal Class II jaw relation",
+    low: "Relasi rahang skeletal Kelas III", high: "Relasi rahang skeletal Kelas II",
   },
   // Jarabak / vertical
   {
     id: "SN-FH", label: "SN–FH", group: "Jarabak / vertical", unit: "°", requires: ["S", "N", "Po", "Or"], norm: fixed(7, 3),
     compute: ({ lm }) => lineAngle(lm.S!, lm.N!, lm.Po!, lm.Or!),
-    low: "Flat SN: SN-based angles read low", high: "Steep SN: SN-based angles read high",
-    note: "When this is off-norm, trust FH- and Wits-based values over SNA/SNB/ANB.",
+    low: "SN datar: sudut berbasis SN terbaca rendah", high: "SN curam: sudut berbasis SN terbaca tinggi",
+    note: "Bila di luar norma, percayai nilai berbasis FH dan Wits dibanding SNA/SNB/ANB.",
   },
   {
-    id: "SN-PP", label: "SN–Palatal plane", group: "Jarabak / vertical", unit: "°", requires: ["S", "N", "ANS", "PNS"], norm: fixed(8, 3),
+    id: "SN-PP", label: "SN–Bidang palatal", group: "Jarabak / vertical", unit: "°", requires: ["S", "N", "ANS", "PNS"], norm: fixed(8, 3),
     compute: ({ lm }) => lineAngle(lm.S!, lm.N!, lm.ANS!, lm.PNS!),
-    low: "Palatal plane rotated anticlockwise", high: "Palatal plane rotated clockwise",
+    low: "Bidang palatal berotasi berlawanan jarum jam", high: "Bidang palatal berotasi searah jarum jam",
   },
   {
-    id: "Saddle", label: "Saddle angle (N-S-Ar)", group: "Jarabak / vertical", unit: "°", requires: ["N", "S", "Ar"], norm: fixed(123, 5),
+    id: "Saddle", label: "Sudut sela (N-S-Ar)", group: "Jarabak / vertical", unit: "°", requires: ["N", "S", "Ar"], norm: fixed(123, 5),
     compute: ({ lm }) => angleAt(lm.N!, lm.S!, lm.Ar!),
-    low: "Anterior glenoid fossa position", high: "Posterior glenoid fossa position",
+    low: "Posisi fossa glenoidalis ke anterior", high: "Posisi fossa glenoidalis ke posterior",
   },
   {
-    id: "Articular", label: "Articular angle (S-Ar-Go)", group: "Jarabak / vertical", unit: "°", requires: ["S", "Ar", "Go"], norm: fixed(143, 6),
+    id: "Articular", label: "Sudut artikular (S-Ar-Go)", group: "Jarabak / vertical", unit: "°", requires: ["S", "Ar", "Go"], norm: fixed(143, 6),
     compute: ({ lm }) => angleAt(lm.S!, lm.Ar!, lm.Go!),
-    low: "Mandible positioned forward", high: "Mandible positioned backward",
+    low: "Posisi mandibula ke depan", high: "Posisi mandibula ke belakang",
   },
   {
-    id: "Gonial", label: "Gonial angle (Ar-Go-Me)", group: "Jarabak / vertical", unit: "°", requires: ["Ar", "Go", "Me"], norm: fixed(130, 7),
+    id: "Gonial", label: "Sudut gonial (Ar-Go-Me)", group: "Jarabak / vertical", unit: "°", requires: ["Ar", "Go", "Me"], norm: fixed(130, 7),
     compute: ({ lm }) => angleAt(lm.Ar!, lm.Go!, lm.Me!),
-    low: "Horizontal mandibular form", high: "Vertical mandibular form",
+    low: "Bentuk mandibula horizontal", high: "Bentuk mandibula vertikal",
   },
   {
-    id: "BjorkSum", label: "Björk sum", group: "Jarabak / vertical", unit: "°", requires: ["N", "S", "Ar", "Go", "Me"], norm: fixed(396, 6),
+    id: "BjorkSum", label: "Jumlah Björk", group: "Jarabak / vertical", unit: "°", requires: ["N", "S", "Ar", "Go", "Me"], norm: fixed(396, 6),
     compute: ({ lm }) => angleAt(lm.N!, lm.S!, lm.Ar!) + angleAt(lm.S!, lm.Ar!, lm.Go!) + angleAt(lm.Ar!, lm.Go!, lm.Me!),
-    low: "Counterclockwise (horizontal) growth", high: "Clockwise (vertical) growth",
+    low: "Pertumbuhan berlawanan jarum jam (horizontal)", high: "Pertumbuhan searah jarum jam (vertikal)",
   },
   {
-    id: "Jarabak", label: "Facial height ratio (S-Go / N-Me)", group: "Jarabak / vertical", unit: "%", requires: ["S", "Go", "N", "Me"], norm: fixed(63.5, 2),
+    id: "Jarabak", label: "Rasio tinggi wajah (S-Go / N-Me)", group: "Jarabak / vertical", unit: "%", requires: ["S", "Go", "N", "Me"], norm: fixed(63.5, 2),
     compute: ({ lm }) => (dist(lm.S!, lm.Go!) / dist(lm.N!, lm.Me!)) * 100,
-    low: "Hyperdivergent (long anterior face)", high: "Hypodivergent (short anterior face)",
+    low: "Hiperdivergen (wajah anterior panjang)", high: "Hipodivergen (wajah anterior pendek)",
   },
   {
-    id: "LAFH%", label: "Lower face proportion (ANS-Me / N-Me)", group: "Jarabak / vertical", unit: "%", requires: ["N", "ANS", "Me"], norm: fixed(55, 2),
+    id: "LAFH%", label: "Proporsi wajah bawah (ANS-Me / N-Me)", group: "Jarabak / vertical", unit: "%", requires: ["N", "ANS", "Me"], norm: fixed(55, 2),
     compute: ({ lm }) => (dist(lm.ANS!, lm.Me!) / dist(lm.N!, lm.Me!)) * 100,
-    low: "Short lower face", high: "Long lower face",
+    low: "Wajah bawah pendek", high: "Wajah bawah panjang",
   },
   // Soft tissue
   {
-    id: "UL-E", label: "Upper lip to E-line", group: "Soft tissue", unit: "mm", requires: ["Prn", "Pgs", "Ls"], norm: fixed(-4, 2),
+    id: "UL-E", label: "Bibir atas ke E-line", group: "Soft tissue", unit: "mm", requires: ["Prn", "Pgs", "Ls"], norm: fixed(-4, 2),
     compute: (ctx) => mm(ctx, anteriorDistance(ctx.lm, ctx.lm.Ls!, ctx.lm.Prn!, ctx.lm.Pgs!)),
-    low: "Upper lip retrusive", high: "Upper lip protrusive",
+    low: "Bibir atas retrusif", high: "Bibir atas protrusif",
   },
   {
-    id: "LL-E", label: "Lower lip to E-line", group: "Soft tissue", unit: "mm", requires: ["Prn", "Pgs", "Li"], norm: fixed(-2, 2),
+    id: "LL-E", label: "Bibir bawah ke E-line", group: "Soft tissue", unit: "mm", requires: ["Prn", "Pgs", "Li"], norm: fixed(-2, 2),
     compute: (ctx) => mm(ctx, anteriorDistance(ctx.lm, ctx.lm.Li!, ctx.lm.Prn!, ctx.lm.Pgs!)),
-    low: "Lower lip retrusive", high: "Lower lip protrusive",
+    low: "Bibir bawah retrusif", high: "Bibir bawah protrusif",
   },
   {
-    id: "Nasolabial", label: "Nasolabial angle", group: "Soft tissue", unit: "°", requires: ["Cm", "Sn", "Ls"], norm: fixed(102, 8),
+    id: "Nasolabial", label: "Sudut nasolabial", group: "Soft tissue", unit: "°", requires: ["Cm", "Sn", "Ls"], norm: fixed(102, 8),
     compute: ({ lm }) => angleAt(lm.Cm!, lm.Sn!, lm.Ls!),
-    low: "Acute nasolabial angle (lip protrusion): favours retraction", high: "Obtuse nasolabial angle: avoid further lip retraction",
+    low: "Sudut nasolabial lancip (protrusi bibir): retraksi menguntungkan", high: "Sudut nasolabial tumpul: hindari retraksi bibir lebih lanjut",
   },
   {
-    id: "SoftConvexity", label: "Soft tissue convexity (G'-Sn-Pog')", group: "Soft tissue", unit: "°", requires: ["Gs", "Sn", "Pgs"], norm: fixed(12, 4),
+    id: "SoftConvexity", label: "Konveksitas jaringan lunak (G'-Sn-Pog')", group: "Soft tissue", unit: "°", requires: ["Gs", "Sn", "Pgs"], norm: fixed(12, 4),
     compute: ({ lm }) => {
       const a = 180 - angleAt(lm.Gs!, lm.Sn!, lm.Pgs!);
       return anteriorDistance(lm, lm.Sn!, lm.Gs!, lm.Pgs!) >= 0 ? a : -a;
     },
-    low: "Straight to concave soft tissue profile", high: "Convex soft tissue profile",
+    low: "Profil jaringan lunak lurus sampai cekung", high: "Profil jaringan lunak cembung",
   },
 ];
 

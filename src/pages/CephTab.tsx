@@ -5,22 +5,22 @@ import { CvmGuide } from "../components/CvmGuide";
 import { PhotoChoice } from "../components/PhotoChoice";
 import { useStore, useTask } from "../hooks";
 import { aiCephLandmarks, aiErrorMessage } from "../lib/ai";
-import { LANDMARKS, LANDMARK_BY_ID, TRACING_LINES, type LandmarkGroup } from "../lib/ceph/landmarks";
+import { LANDMARKS, LANDMARK_BY_ID, LANDMARK_GROUP_LABEL, TRACING_LINES, type LandmarkGroup } from "../lib/ceph/landmarks";
 import { analyse, mmPerPx } from "../lib/derive";
 import { dist } from "../lib/geometry";
 import { getImage } from "../lib/storage";
 import type { CVMStage } from "../lib/types";
 
 const CVM: [CVMStage, string][] = [
-  ["CS1", "C2–C4 lower borders flat; C3, C4 trapezoid. Peak in ≥2 years."],
-  ["CS2", "Concavity at C2 only. Peak within about 1 year."],
-  ["CS3", "Concavities at C2 and C3; C3/C4 rectangular horizontal. Peak this year."],
-  ["CS4", "Concavities at C2–C4; rectangular horizontal bodies. Peak passed within 1–2 years."],
-  ["CS5", "At least one body square. Peak ended at least 1 year ago."],
-  ["CS6", "At least one body rectangular vertical. Growth largely complete."],
+  ["CS1", "Tepi bawah C2–C4 datar; C3, C4 trapesium. Puncak dalam ≥2 tahun."],
+  ["CS2", "Cekungan hanya pada C2. Puncak dalam sekitar 1 tahun."],
+  ["CS3", "Cekungan pada C2 dan C3; C3/C4 persegi panjang horizontal. Puncak tahun ini."],
+  ["CS4", "Cekungan pada C2–C4; korpus persegi panjang horizontal. Puncak lewat dalam 1–2 tahun terakhir."],
+  ["CS5", "Minimal satu korpus bujur sangkar. Puncak berakhir minimal 1 tahun lalu."],
+  ["CS6", "Minimal satu korpus persegi panjang vertikal. Pertumbuhan hampir selesai."],
 ];
 
-const EXTEND = new Set(["SN", "FH", "Mandibular plane", "Occlusal plane", "E-line", "NA", "NB", "Facial plane", "Palatal plane"]);
+const EXTEND = new Set(["SN", "FH", "Bidang mandibula", "Bidang oklusal", "E-line", "NA", "NB", "Bidang fasial", "Bidang palatal"]);
 const GROUPS: LandmarkGroup[] = ["Cranial base", "Maxilla", "Mandible", "Dental", "Soft tissue"];
 
 export function CephTab() {
@@ -40,10 +40,10 @@ export function CephTab() {
   if (!img) {
     return (
       <div className="panel empty-state stack">
-        <h2>No lateral cephalogram for this visit</h2>
+        <h2>Belum ada sefalogram lateral untuk kunjungan ini</h2>
         {visit.images.length ? (
           <>
-            <p>Which image is the lateral cephalogram?</p>
+            <p>Gambar mana yang merupakan sefalogram lateral?</p>
             <div className="viewer empty" style={{ height: "auto", padding: 16 }}>
               <div className="thumb-picks" style={{ width: "100%" }}>
                 {visit.images.map((im) => (
@@ -63,7 +63,7 @@ export function CephTab() {
             </div>
           </>
         ) : (
-          <p>Upload it on the Records tab.</p>
+          <p>Unggah di tab Data & foto.</p>
         )}
       </div>
     );
@@ -111,13 +111,13 @@ export function CephTab() {
           const pa = ceph.landmarks[a];
           const pb = ceph.landmarks[b];
           if (!pa || !pb) return [];
-          return [{ a: pa, b: pb, label, extend: EXTEND.has(label), dashed: label === "" || label === "Y-axis", color: label === "E-line" ? "#f2c14e" : undefined }];
+          return [{ a: pa, b: pb, label, extend: EXTEND.has(label), dashed: label === "" || label === "Sumbu Y", color: label === "E-line" ? "#f2c14e" : undefined }];
         });
 
   const runAi = () =>
     ai.run(async () => {
       const blob = await getImage(img.id);
-      if (!blob) throw new Error("Image not found in local storage.");
+      if (!blob) throw new Error("Gambar tidak ditemukan di penyimpanan lokal.");
       const found = await aiCephLandmarks(apiKey, settings.model, blob);
       updateVisit((v) => {
         const added: string[] = [];
@@ -133,15 +133,15 @@ export function CephTab() {
   const hint =
     mode === "calibrate"
       ? !ceph.calibration.p1 || ceph.calibration.p2
-        ? "Calibration: click the first mark of a known distance on the ruler."
-        : "Calibration: click the second mark."
+        ? "Kalibrasi: klik tanda pertama dari jarak yang diketahui pada penggaris."
+        : "Kalibrasi: klik tanda kedua."
       : current
         ? (
             <>
               <b>{current}</b> · {LANDMARK_BY_ID[current].name}: {LANDMARK_BY_ID[current].hint}
             </>
           )
-        : "All landmarks placed. Drag a point to adjust it, or select it in the list and use the arrow keys.";
+        : "Semua titik sudah ditempatkan. Seret titik untuk menyesuaikan, atau pilih di daftar lalu pakai tombol panah.";
 
   return (
     <div className="workspace">
@@ -168,10 +168,10 @@ export function CephTab() {
         toolbar={
           <>
             <button type="button" aria-pressed={mode === "trace"} onClick={() => setMode("trace")} style={mode === "trace" ? { borderColor: "#5ec8d1" } : undefined}>
-              Trace
+              Tracing
             </button>
             <button type="button" aria-pressed={mode === "calibrate"} onClick={() => setMode("calibrate")} style={mode === "calibrate" ? { borderColor: "#f2c14e" } : undefined}>
-              Calibrate
+              Kalibrasi
             </button>
           </>
         }
@@ -179,7 +179,7 @@ export function CephTab() {
       <div className="side">
         {cephImages.length > 1 && (
           <label className="field panel">
-            <span>Cephalogram</span>
+            <span>Sefalogram</span>
             <select value={img.id} onChange={(e) => updateVisit((v) => void (v.ceph.imageId = e.target.value))}>
               {cephImages.map((c) => (
                 <option key={c.id} value={c.id}>{c.name}</option>
@@ -189,15 +189,15 @@ export function CephTab() {
         )}
 
         <section className="panel stack">
-          <h3>Calibration</h3>
+          <h3>Kalibrasi</h3>
           {scale ? (
-            <p className="small"><span className="tag ok">Calibrated</span> {scale.toFixed(4)} mm/px</p>
+            <p className="small"><span className="tag ok">Terkalibrasi</span> {scale.toFixed(4)} mm/px</p>
           ) : (
-            <p className="small"><span className="tag mild">Not calibrated</span> Millimetre measures are hidden until calibrated.</p>
+            <p className="small"><span className="tag mild">Belum dikalibrasi</span> Ukuran milimeter disembunyikan sampai dikalibrasi.</p>
           )}
           <div className="row">
             <label className="field">
-              <span>Distance between points (mm)</span>
+              <span>Jarak antar titik (mm)</span>
               <input
                 type="number"
                 min={1}
@@ -207,7 +207,7 @@ export function CephTab() {
               />
             </label>
             <label className="field">
-              <span>Magnification %</span>
+              <span>Magnifikasi %</span>
               <input
                 type="number"
                 min={0}
@@ -219,32 +219,32 @@ export function CephTab() {
             </label>
           </div>
           <p className="small muted">
-            Switch to Calibrate and click two ruler marks a known distance apart (for example 10 mm on the nasion-relator ruler). Leave magnification at 0 when the
-            ruler sits in the midsagittal plane{ceph.calibration.p1 && ceph.calibration.p2 ? `; current span ${dist(ceph.calibration.p1, ceph.calibration.p2).toFixed(0)} px` : ""}.
+            Pindah ke Kalibrasi lalu klik dua tanda penggaris dengan jarak yang diketahui (misalnya 10 mm pada penggaris nasion-relator). Biarkan magnifikasi 0 bila
+            penggaris berada di bidang midsagital{ceph.calibration.p1 && ceph.calibration.p2 ? `; jarak saat ini ${dist(ceph.calibration.p1, ceph.calibration.p2).toFixed(0)} px` : ""}.
           </p>
         </section>
 
         <section className="panel stack">
-          <h3>Landmarks {placed}/{LANDMARKS.length}</h3>
+          <h3>Titik {placed}/{LANDMARKS.length}</h3>
           <div className="row">
             <button type="button" className="ai" disabled={ai.busy || !apiKey} onClick={runAi}>
-              {ai.busy ? "Locating landmarks…" : "AI auto-trace"}
+              {ai.busy ? "Mencari titik…" : "Tracing otomatis AI"}
             </button>
             <label className="check small">
-              <input type="checkbox" checked={replaceAll} onChange={(e) => setReplaceAll(e.target.checked)} /> Replace placed points
+              <input type="checkbox" checked={replaceAll} onChange={(e) => setReplaceAll(e.target.checked)} /> Ganti titik yang sudah ada
             </label>
           </div>
-          {!apiKey && <p className="small muted">Add an API key in Settings to use AI auto-trace.</p>}
+          {!apiKey && <p className="small muted">Tambahkan API key di Pengaturan untuk memakai tracing otomatis AI.</p>}
           {ai.error && <p className="error small" role="alert">{ai.error}</p>}
           {unreviewed.size > 0 && (
             <div className="callout warn small">
-              {unreviewed.size} AI points (purple) need review. Moving a point marks it reviewed.{" "}
-              <button type="button" className="link" onClick={() => updateVisit((v) => void (v.ceph.aiUnreviewed = []))}>Mark all reviewed</button>
+              {unreviewed.size} titik AI (ungu) perlu diperiksa. Menggeser titik menandainya sudah diperiksa.{" "}
+              <button type="button" className="link" onClick={() => updateVisit((v) => void (v.ceph.aiUnreviewed = []))}>Tandai semua sudah diperiksa</button>
             </div>
           )}
           {GROUPS.map((g) => (
             <div key={g}>
-              <h4>{g}</h4>
+              <h4>{LANDMARK_GROUP_LABEL[g]}</h4>
               <ul className="lmlist">
                 {LANDMARKS.filter((l) => l.group === g).map((l) => {
                   const set = !!ceph.landmarks[l.id];
@@ -253,7 +253,7 @@ export function CephTab() {
                       <button type="button" aria-current={current === l.id} onClick={() => { setMode("trace"); setCurrent(l.id); }} title={l.hint}>
                         <b>{l.id}</b>
                         <span>{l.name}</span>
-                        <span className={`dot ${set ? (unreviewed.has(l.id) ? "ai" : "set") : ""}`} aria-label={set ? "placed" : "not placed"} />
+                        <span className={`dot ${set ? (unreviewed.has(l.id) ? "ai" : "set") : ""}`} aria-label={set ? "sudah ditempatkan" : "belum ditempatkan"} />
                       </button>
                     </li>
                   );
@@ -268,15 +268,15 @@ export function CephTab() {
               disabled={!current || !ceph.landmarks[current]}
               onClick={() => current && updateVisit((v) => void delete v.ceph.landmarks[current])}
             >
-              Remove {current ?? "point"}
+              Hapus {current ?? "titik"}
             </button>
           </div>
         </section>
 
         <section className="panel stack">
-          <h3>Skeletal maturity (CVM)</h3>
-          <select aria-label="Cervical vertebral maturation stage" value={ceph.cvm ?? ""} onChange={(e) => updateVisit((v) => void (v.ceph.cvm = (e.target.value || undefined) as CVMStage | undefined))}>
-            <option value="">Not assessed</option>
+          <h3>Maturitas skeletal (CVM)</h3>
+          <select aria-label="Tahap maturasi vertebra servikal" value={ceph.cvm ?? ""} onChange={(e) => updateVisit((v) => void (v.ceph.cvm = (e.target.value || undefined) as CVMStage | undefined))}>
+            <option value="">Belum dinilai</option>
             {CVM.map(([s, d]) => (
               <option key={s} value={s}>{s}: {d}</option>
             ))}
@@ -285,7 +285,7 @@ export function CephTab() {
         </section>
 
         <section className="panel">
-          <h3>Measurements</h3>
+          <h3>Pengukuran</h3>
           <MeasureTable results={analysis.ceph} compact />
         </section>
       </div>

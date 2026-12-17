@@ -1,4 +1,4 @@
-import type { AnalysisGroup, MeasureResult } from "../lib/ceph/analyses";
+import { type AnalysisGroup, type MeasureResult, GROUP_LABEL } from "../lib/ceph/analyses";
 
 const ORDER: AnalysisGroup[] = ["Steiner", "Eastman", "Downs", "Tweed", "McNamara", "Wits", "Jarabak / vertical", "Dental", "Soft tissue"];
 
@@ -20,15 +20,15 @@ export function MeasureTable({ results, compact = false }: { results: MeasureRes
         if (!shown.length) return null;
         return (
           <div key={g}>
-            <h4>{g}</h4>
+            <h4>{GROUP_LABEL[g]}</h4>
             <table>
               <thead>
                 <tr>
-                  <th>Measure</th>
-                  <th className="r">Value</th>
-                  <th className="r">Norm</th>
-                  {!compact && <th>Deviation</th>}
-                  {!compact && <th>Interpretation</th>}
+                  <th>Ukuran</th>
+                  <th className="r">Nilai</th>
+                  <th className="r">Norma</th>
+                  {!compact && <th>Deviasi</th>}
+                  {!compact && <th>Interpretasi</th>}
                 </tr>
               </thead>
               <tbody>
@@ -39,16 +39,16 @@ export function MeasureTable({ results, compact = false }: { results: MeasureRes
                       {r.value != null
                         ? `${r.value.toFixed(1)}${r.def.unit}`
                         : r.missing.length
-                          ? <span className="muted small">needs {r.missing.join(", ")}</span>
+                          ? <span className="muted small">perlu {r.missing.join(", ")}</span>
                           : r.needsCalibration
-                            ? <span className="muted small">calibrate</span>
+                            ? <span className="muted small">perlu kalibrasi</span>
                             : "–"}
                     </td>
                     <td className="r num muted">{r.norm ? `${r.norm.mean.toFixed(1)} ± ${r.norm.sd}` : "–"}</td>
                     {!compact && <td>{r.z != null && <ZBar z={r.z} />}</td>}
                     {!compact && (
                       <td className="small">
-                        {r.direction ? (r.direction === "high" ? r.def.high : r.def.low) : r.value != null && r.norm ? <span className="muted">Within norm</span> : r.def.note ?? ""}
+                        {r.direction ? (r.direction === "high" ? r.def.high : r.def.low) : r.value != null && r.norm ? <span className="muted">Dalam batas normal</span> : r.def.note ?? ""}
                         {r.severity && r.severity !== "normal" && <> <span className={`tag ${r.severity}`}>{r.severity === "mild" ? "1–2 SD" : "> 2 SD"}</span></>}
                       </td>
                     )}

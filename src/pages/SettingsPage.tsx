@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { MEASURES } from "../lib/ceph/analyses";
+import { GROUP_LABEL, MEASURES } from "../lib/ceph/analyses";
 import { NORM_PRESETS, presetOf } from "../lib/ceph/norms";
 import { MODELS } from "../lib/ai";
 import { exportBackup, importBackup, setApiKey } from "../lib/storage";
@@ -27,7 +27,7 @@ export function SettingsPage({ data, apiKey, onApiKey, onReplace, onSettings }: 
     a.download = `ortho-analysis-backup-${new Date().toISOString().slice(0, 10)}.json`;
     a.click();
     URL.revokeObjectURL(a.href);
-    setMsg("Backup downloaded.");
+    setMsg("Cadangan terunduh.");
   };
 
   const setNorm = (id: string, field: "mean" | "sd", value: string) => {
@@ -45,10 +45,10 @@ export function SettingsPage({ data, apiKey, onApiKey, onReplace, onSettings }: 
   return (
     <div className="stack" style={{ maxWidth: 900 }}>
       <section className="panel stack">
-        <h1>AI assistance</h1>
+        <h1>Bantuan AI</h1>
         <p className="muted">
-          AI features send the selected image or the computed values to the Anthropic API with your own key. The key is stored only in this browser and is never
-          included in backups. Patient names are not sent.
+          Fitur AI mengirim gambar yang dipilih atau nilai hasil hitung ke Anthropic API dengan key Anda sendiri. Key hanya disimpan di browser ini dan tidak pernah
+          ikut dalam cadangan. Nama pasien tidak dikirim.
         </p>
         <div className="row">
           <label className="field" style={{ flex: 1, minWidth: 260 }}>
@@ -61,10 +61,10 @@ export function SettingsPage({ data, apiKey, onApiKey, onReplace, onSettings }: 
             onClick={() => {
               setApiKey(key.trim());
               onApiKey(key.trim());
-              setMsg(key.trim() ? "API key saved in this browser." : "API key removed.");
+              setMsg(key.trim() ? "API key tersimpan di browser ini." : "API key dihapus.");
             }}
           >
-            Save key
+            Simpan key
           </button>
           <label className="field">
             <span>Model</span>
@@ -78,12 +78,12 @@ export function SettingsPage({ data, apiKey, onApiKey, onReplace, onSettings }: 
       </section>
 
       <section className="panel stack">
-        <h1>Backup</h1>
-        <p className="muted">All records live in this browser's storage. Export a backup regularly and before clearing browser data.</p>
+        <h1>Cadangan</h1>
+        <p className="muted">Semua data tersimpan di penyimpanan browser ini. Ekspor cadangan secara rutin dan sebelum menghapus data browser.</p>
         <div className="row">
-          <button type="button" onClick={download}>Export backup (.json)</button>
+          <button type="button" onClick={download}>Ekspor cadangan (.json)</button>
           <label className="btn">
-            Import backup
+            Impor cadangan
             <input
               type="file"
               accept="application/json"
@@ -94,7 +94,7 @@ export function SettingsPage({ data, apiKey, onApiKey, onReplace, onSettings }: 
                 setErr(null);
                 try {
                   onReplace(await importBackup(f));
-                  setMsg("Backup imported. It replaced the records in this browser.");
+                  setMsg("Cadangan diimpor. Data di browser ini sudah diganti.");
                 } catch (x) {
                   setErr(x instanceof Error ? x.message : String(x));
                 }
@@ -107,9 +107,9 @@ export function SettingsPage({ data, apiKey, onApiKey, onReplace, onSettings }: 
       </section>
 
       <section className="panel stack">
-        <h1>Cephalometric norms</h1>
+        <h1>Norma sefalometri</h1>
         <label className="field" style={{ maxWidth: 360 }}>
-          <span>Norm set</span>
+          <span>Set norma</span>
           <select value={preset.id} onChange={(e) => onSettings({ ...s, normPreset: e.target.value })}>
             {NORM_PRESETS.map((p) => (
               <option key={p.id} value={p.id}>{p.label}</option>
@@ -118,20 +118,20 @@ export function SettingsPage({ data, apiKey, onApiKey, onReplace, onSettings }: 
         </label>
         <p className="muted">{preset.description}</p>
         <p className="muted small">
-          Skeletal Class I: {preset.eastmanCorrection ? "Eastman-corrected ANB" : "ANB"} {preset.anbClassI?.low ?? 0}° to {preset.anbClassI?.high ?? 4}°.
-          {preset.anbClassI ? ` Source: ${preset.anbClassI.source}` : ""}
+          Kelas I skeletal: {preset.eastmanCorrection ? "ANB koreksi Eastman" : "ANB"} {preset.anbClassI?.low ?? 0}° sampai {preset.anbClassI?.high ?? 4}°.
+          {preset.anbClassI ? ` Sumber: ${preset.anbClassI.source}` : ""}
         </p>
         <p className="muted small">
-          The Mean and SD columns override the norm set for one measure. Leave them blank to use the set. Overrides are saved in this browser and in backups.
+          Kolom Rerata dan SD menimpa set norma untuk satu ukuran. Kosongkan untuk memakai set. Penimpaan disimpan di browser ini dan di cadangan.
         </p>
         <table>
           <thead>
             <tr>
-              <th>Measure</th>
-              <th>Analysis</th>
-              <th className="r">In use</th>
-              <th>Source</th>
-              <th className="r">Mean</th>
+              <th>Ukuran</th>
+              <th>Analisis</th>
+              <th className="r">Dipakai</th>
+              <th>Sumber</th>
+              <th className="r">Rerata</th>
               <th className="r">SD</th>
             </tr>
           </thead>
@@ -144,13 +144,13 @@ export function SettingsPage({ data, apiKey, onApiKey, onReplace, onSettings }: 
               return (
                 <tr key={m.id}>
                   <td>{m.label}</td>
-                  <td className="muted">{m.group}</td>
+                  <td className="muted">{GROUP_LABEL[m.group]}</td>
                   <td className="r num">
-                    {ov ? `${ov.mean} ± ${ov.sd}${m.unit}` : pv ? `${pv.mean} ± ${pv.sd}${m.unit}` : dynamic ? "from Co–A" : def ? `${def.mean} ± ${def.sd}${m.unit}` : "none"}
+                    {ov ? `${ov.mean} ± ${ov.sd}${m.unit}` : pv ? `${pv.mean} ± ${pv.sd}${m.unit}` : dynamic ? "dari Co–A" : def ? `${def.mean} ± ${def.sd}${m.unit}` : "tidak ada"}
                   </td>
-                  <td className="small muted" style={{ maxWidth: 260 }}>{ov ? "Your override" : pv ? pv.source : "Published default"}</td>
+                  <td className="small muted" style={{ maxWidth: 260 }}>{ov ? "Penimpaan Anda" : pv ? pv.source : "Standar publikasi"}</td>
                   <td className="r">
-                    <input type="number" step="0.1" aria-label={`${m.label} mean`} value={ov?.mean ?? ""} onChange={(e) => setNorm(m.id, "mean", e.target.value)} />
+                    <input type="number" step="0.1" aria-label={`${m.label} rerata`} value={ov?.mean ?? ""} onChange={(e) => setNorm(m.id, "mean", e.target.value)} />
                   </td>
                   <td className="r">
                     <input type="number" step="0.1" min="0.1" aria-label={`${m.label} SD`} value={ov?.sd ?? ""} onChange={(e) => setNorm(m.id, "sd", e.target.value)} />

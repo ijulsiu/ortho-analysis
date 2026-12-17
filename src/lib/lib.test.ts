@@ -141,7 +141,7 @@ describe("diagnosis", () => {
     expect(a.upper.total).toBeCloseTo(-12);
     expect(d.decision).toBe("extraction");
     expect(d.options[0].teeth).toEqual([14, 24, 34, 44]);
-    expect(d.angle).toBe("Angle Class I");
+    expect(d.angle).toBe("Maloklusi Angle Kelas I");
   });
 
   it("reports insufficient data on an empty visit", () => {
@@ -193,7 +193,7 @@ describe("Eastman norm set", () => {
     const east = diagnose(patient, visit, analyse(patient, visit, { model: "x", normPreset: "eastman", normOverrides: {} }));
     expect(def.skeletalClass).toBe("I");
     expect(east.skeletalClass).toBe("III");
-    expect(east.skeletalText).toContain("Eastman-corrected ANB 0.5°");
+    expect(east.skeletalText).toContain("ANB koreksi Eastman 0.5°");
   });
 
   it("uses McNamara adult Pog to N-perp norms", () => {

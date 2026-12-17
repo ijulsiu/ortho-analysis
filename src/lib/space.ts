@@ -145,25 +145,25 @@ export function archSpace(arch: Arch, input: ArchInput, ceph: CephForSpace = {})
   const items: SpaceItem[] = [];
   if (archDiscrepancy != null) {
     items.push({
-      label: "Arch length discrepancy",
+      label: "Diskrepansi panjang lengkung",
       mm: archDiscrepancy,
-      note: `Available ${available!.toFixed(1)} mm minus tooth material ${required!.toFixed(1)} mm.`,
+      note: `Ruang tersedia ${available!.toFixed(1)} mm dikurangi lebar gigi ${required!.toFixed(1)} mm.`,
     });
   }
   if (arch === "lower") {
     if (input.speeLeft != null && input.speeRight != null && (input.speeLeft > 0 || input.speeRight > 0)) {
       items.push({
-        label: "Curve of Spee levelling",
+        label: "Leveling kurva Spee",
         mm: speeLevelling(input.speeLeft, input.speeRight),
-        note: `Mean depth ${((input.speeLeft + input.speeRight) / 2).toFixed(1)} mm.`,
+        note: `Kedalaman rata-rata ${((input.speeLeft + input.speeRight) / 2).toFixed(1)} mm.`,
       });
     }
     if (ceph.FMA != null && ceph.FMIA != null) {
       const corr = headPlateCorrection(ceph.FMA, ceph.FMIA);
       items.push({
-        label: "Lower incisor position (Tweed head plate)",
+        label: "Posisi insisif bawah (head plate Tweed)",
         mm: corr,
-        note: `FMIA ${ceph.FMIA.toFixed(1)}°, target ${targetFMIA(ceph.FMA).toFixed(0)}° for FMA ${ceph.FMA.toFixed(1)}°.`,
+        note: `FMIA ${ceph.FMIA.toFixed(1)}°, target ${targetFMIA(ceph.FMA).toFixed(0)}° untuk FMA ${ceph.FMA.toFixed(1)}°.`,
       });
     }
   } else if (ceph["U1-NA-mm"] != null) {
@@ -171,11 +171,11 @@ export function archSpace(arch: Arch, input: ArchInput, ceph: CephForSpace = {})
     const excess = ceph["U1-NA-mm"] - target;
     const within = Math.abs(excess) <= 1;
     items.push({
-      label: `Upper incisor position (to U1–NA ${target} mm)`,
+      label: `Posisi insisif atas (ke U1–NA ${target} mm)`,
       mm: within ? 0 : -excess * 2,
       note: within
-        ? `U1–NA ${ceph["U1-NA-mm"].toFixed(1)} mm, within 1 mm of target: no correction.`
-        : `U1–NA ${ceph["U1-NA-mm"].toFixed(1)} mm. Each 1 mm of incisor movement uses about 2 mm of arch length.`,
+        ? `U1–NA ${ceph["U1-NA-mm"].toFixed(1)} mm, dalam 1 mm dari target: tanpa koreksi.`
+        : `U1–NA ${ceph["U1-NA-mm"].toFixed(1)} mm. Tiap 1 mm pergerakan insisif memakai sekitar 2 mm panjang lengkung.`,
     });
   }
   const total = items.length ? items.reduce((s, i) => s + i.mm, 0) : null;
@@ -304,18 +304,18 @@ export function boltonPlans(widths: Widths, b: BoltonResult, threshold = 1.5): B
       buildUp = {
         teeth: small,
         mm,
-        text: `Upper lateral incisor${small.length > 1 ? "s" : ""} ${small.join(" and ")} under 6 mm wide. Composite build-up to about 6.5 mm adds ${mm.toFixed(1)} mm to the upper arch and may replace part of the IPR.`,
+        text: `Insisif lateral atas ${small.join(" dan ")} lebarnya di bawah 6 mm. Build-up komposit sampai sekitar 6,5 mm menambah ${mm.toFixed(1)} mm pada rahang atas dan dapat menggantikan sebagian IPR.`,
       };
     }
     if (residual > 0.2) {
-      notes.push(`IPR at these limits leaves ${residual.toFixed(1)} mm.`);
+      notes.push(`IPR sampai batas ini masih menyisakan ${residual.toFixed(1)} mm.`);
       if (arch === "lower" && part === "anterior" && p.excess >= 3) {
-        notes.push("A lower anterior excess this large is a classic indication for extracting one lower incisor, if the lower arch is also crowded.");
+        notes.push("Kelebihan anterior bawah sebesar ini adalah indikasi klasik ekstraksi satu insisif bawah, bila rahang bawah juga berjejal.");
       } else {
-        notes.push(`Consider adding material to the ${other} arch, or finish with a little more overjet and overbite.`);
+        notes.push(`Pertimbangkan penambahan material pada ${other === "upper" ? "rahang atas" : "rahang bawah"}, atau selesaikan dengan overjet dan overbite sedikit lebih besar.`);
       }
     }
-    notes.push("Measure enamel thickness on a radiograph before IPR, polish and apply fluoride after, and space it over several visits.");
+    notes.push("Ukur ketebalan email pada radiograf sebelum IPR, poles dan aplikasikan fluor sesudahnya, dan bagi dalam beberapa kunjungan.");
     return { part, arch, excess, contacts, iprTotal, residual, buildUp, notes };
   };
   if (b.anterior) {

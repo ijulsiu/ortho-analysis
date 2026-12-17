@@ -14,9 +14,9 @@ type Mode = "calibrate" | "teeth" | "perimeter" | "canine" | "premolar" | "molar
 type WidthKind = "canine" | "premolar" | "molar";
 
 const WIDTH_HINT: Record<WidthKind, string> = {
-  canine: "Intercanine width: click the right then the left canine cusp tip.",
-  premolar: "Interpremolar width (Pont): upper, distal pits of the first premolars; lower, contact points between first and second premolars.",
-  molar: "Intermolar width (Pont): upper, mesial pits of the first molars; lower, distobuccal cusp tips of the first molars.",
+  canine: "Lebar interkaninus: klik ujung tonjol kaninus kanan lalu kiri.",
+  premolar: "Lebar interpremolar (Pont): RA, pit distal premolar pertama; RB, titik kontak premolar pertama dan kedua.",
+  molar: "Lebar intermolar (Pont): RA, pit mesial molar pertama; RB, ujung tonjol distobukal molar pertama.",
 };
 
 export function ModelsTab() {
@@ -129,18 +129,18 @@ export function ModelsTab() {
 
   const hint =
     mode === "calibrate"
-      ? "Click two marks of the ruler placed at the occlusal plane level, then enter their distance."
+      ? "Klik dua tanda penggaris yang diletakkan setinggi bidang oklusal, lalu isi jaraknya."
       : mode === "teeth"
-        ? `${cursor.tooth} ${toothName(cursor.tooth)}: click the ${cursor.side === "m" ? "mesial" : "distal"} contact point (widest mesiodistal diameter).`
+        ? `${cursor.tooth} ${toothName(cursor.tooth)}: klik titik kontak ${cursor.side === "m" ? "mesial" : "distal"} (diameter mesiodistal terlebar).`
         : mode === "perimeter"
-          ? "Arch perimeter: click from the mesial contact of the right first molar along the ideal arch line (over the contact points of well-aligned teeth, or the alveolar crest) to the mesial contact of the left first molar."
+          ? "Perimeter lengkung: klik dari kontak mesial molar pertama kanan mengikuti garis lengkung ideal (melewati titik kontak gigi yang tersusun baik, atau puncak alveolar) sampai kontak mesial molar pertama kiri."
           : WIDTH_HINT[mode];
 
   const runAi = () =>
     ai.run(async () => {
       if (!img) return;
       const blob = await getImage(img.id);
-      if (!blob) throw new Error("Image not found in local storage.");
+      if (!blob) throw new Error("Gambar tidak ditemukan di penyimpanan lokal.");
       const found = await aiToothPoints(apiKey, settings.model, blob, arch);
       upd((m) => {
         for (const [t, p] of Object.entries(found)) {
@@ -151,12 +151,12 @@ export function ModelsTab() {
     }, aiErrorMessage);
 
   const MODES: [Mode, string][] = [
-    ["calibrate", "Calibrate"],
-    ["teeth", "Tooth widths"],
-    ["perimeter", "Arch perimeter"],
-    ["canine", "3–3 width"],
-    ["premolar", "4–4 width"],
-    ["molar", "6–6 width"],
+    ["calibrate", "Kalibrasi"],
+    ["teeth", "Lebar gigi"],
+    ["perimeter", "Perimeter lengkung"],
+    ["canine", "Lebar 3–3"],
+    ["premolar", "Lebar 4–4"],
+    ["molar", "Lebar 6–6"],
   ];
 
   return (
@@ -165,13 +165,13 @@ export function ModelsTab() {
         <div className="tabs" role="tablist" style={{ marginBottom: 0 }}>
           {(["upper", "lower"] as Arch[]).map((a) => (
             <button key={a} type="button" role="tab" aria-selected={arch === a} onClick={() => switchArch(a)}>
-              {a === "upper" ? "Upper arch" : "Lower arch"}
+              {a === "upper" ? "Rahang atas" : "Rahang bawah"}
             </button>
           ))}
         </div>
         {img && candidates.length > 1 && (
           <label className="field">
-            <span>{arch === "upper" ? "Upper" : "Lower"} occlusal photo</span>
+            <span>Foto oklusal {arch === "upper" ? "rahang atas" : "rahang bawah"}</span>
             <select value={img.id} onChange={(e) => pickImage(e.target.value)}>
               {candidates.map((c) => (
                 <option key={c.id} value={c.id}>{c.name} ({IMAGE_KIND_LABEL[c.kind]})</option>
@@ -207,85 +207,85 @@ export function ModelsTab() {
           <div className="viewer empty" style={{ overflow: "auto" }}>
             {photos.length ? (
               <div className="stack" style={{ padding: 16 }}>
-                <p>Which photo is the {arch} occlusal view? Tooth sizes are traced on it.</p>
+                <p>Foto mana yang merupakan foto oklusal {arch === "upper" ? "rahang atas" : "rahang bawah"}? Ukuran gigi ditrace pada foto ini.</p>
                 <div className="thumb-picks">
                   {photos.map((p) => <PhotoChoice key={p.id} img={p} onPick={() => pickImage(p.id)} />)}
                 </div>
               </div>
             ) : (
-              <p>No photos yet. Upload the {arch} occlusal photo on the Records tab.</p>
+              <p>Belum ada foto. Unggah foto oklusal {arch === "upper" ? "rahang atas" : "rahang bawah"} di tab Data & foto.</p>
             )}
           </div>
         )}
         <div className="side">
           <section className="panel stack">
-            <h3>Photo scale</h3>
+            <h3>Skala foto</h3>
             {scaleInfo ? (
               <p className="small">
                 <span className={`tag ${scaleInfo.source === "estimate" ? "mild" : "ok"}`}>
-                  {scaleInfo.source === "ruler" ? "Ruler" : scaleInfo.source === "tooth" ? `Measured tooth ${model.refTooth?.tooth}` : "Estimated"}
+                  {scaleInfo.source === "ruler" ? "Penggaris" : scaleInfo.source === "tooth" ? `Gigi terukur ${model.refTooth?.tooth}` : "Estimasi"}
                 </span>{" "}
                 {scaleInfo.k.toFixed(4)} mm/px
               </p>
             ) : (
-              <p className="small"><span className="tag mild">No scale yet</span> Widths in mm appear once the photo has a scale.</p>
+              <p className="small"><span className="tag mild">Belum ada skala</span> Lebar dalam mm muncul setelah foto punya skala.</p>
             )}
             <details open={!scaleInfo || scaleInfo.source === "ruler"}>
-              <summary className="small">Ruler in the photo (most accurate)</summary>
+              <summary className="small">Penggaris di foto (paling akurat)</summary>
               <label className="field">
-                <span>Ruler distance (mm)</span>
+                <span>Jarak penggaris (mm)</span>
                 <input type="number" min={1} step={0.5} value={model.calibration.mm ?? ""} onChange={(e) => upd((m) => void (m.calibration.mm = e.target.value === "" ? undefined : +e.target.value))} />
               </label>
-              <p className="small muted">Use Calibrate and click two ruler marks held at the level of the occlusal plane.</p>
+              <p className="small muted">Pakai Kalibrasi lalu klik dua tanda penggaris yang dipegang setinggi bidang oklusal.</p>
             </details>
             <details open={scaleInfo?.source === "tooth"}>
-              <summary className="small">No ruler: one tooth measured with a caliper</summary>
+              <summary className="small">Tanpa penggaris: satu gigi diukur dengan kaliper</summary>
               <div className="row">
                 <label className="field">
-                  <span>Tooth</span>
+                  <span>Gigi</span>
                   <select value={model.refTooth?.tooth ?? ""} onChange={(e) => upd((m) => void (m.refTooth = e.target.value ? { tooth: +e.target.value, mm: m.refTooth?.mm ?? 0 } : undefined))}>
-                    <option value="">Choose</option>
+                    <option value="">Pilih</option>
                     {teeth.map((t) => <option key={t} value={t}>{t}</option>)}
                   </select>
                 </label>
                 <label className="field">
-                  <span>Width (mm)</span>
+                  <span>Lebar (mm)</span>
                   <input type="number" min={0} step={0.1} value={model.refTooth?.mm || ""} disabled={!model.refTooth} onChange={(e) => upd((m) => void (m.refTooth = { tooth: m.refTooth!.tooth, mm: +e.target.value }))} />
                 </label>
               </div>
-              <p className="small muted">Pick a tooth near the middle of the arch that is traced on the photo, ideally a premolar.</p>
+              <p className="small muted">Pilih gigi di tengah lengkung yang sudah ditrace pada foto, sebaiknya premolar.</p>
             </details>
             <label className="small check">
-              <input type="checkbox" checked={!!model.estimateScale} onChange={(e) => upd((m) => void (m.estimateScale = e.target.checked || undefined))} /> No ruler and no measured tooth:
-              estimate the scale from average tooth sizes
+              <input type="checkbox" checked={!!model.estimateScale} onChange={(e) => upd((m) => void (m.estimateScale = e.target.checked || undefined))} /> Tanpa penggaris dan tanpa gigi terukur:
+              estimasi skala dari ukuran gigi rata-rata
             </label>
             {persp && Math.abs(persp.shortfall) > 0.15 && (
               <div className="callout warn small">
-                This photo looks oblique. The first molars trace at {persp.observed.toFixed(2)}× the width of the central incisors; about {persp.expected.toFixed(2)}× is
-                expected. {persp.shortfall > 0
-                  ? `The posterior teeth look about ${(persp.shortfall * 100).toFixed(0)}% too small next to the incisors.`
-                  : `The incisors look about ${((1 - 1 / (1 - persp.shortfall)) * 100).toFixed(0)}% too small next to the molars.`}{" "}
-                Single tooth widths and Bolton are unreliable from this photo; alignment and arch length discrepancy are less affected. Retake with an occlusal mirror
-                held perpendicular to the occlusal plane, or measure the affected teeth with a caliper.
+                Foto ini tampak miring. Molar pertama terukur {persp.observed.toFixed(2)}× lebar insisif sentral; seharusnya sekitar {persp.expected.toFixed(2)}×.{" "}
+                {persp.shortfall > 0
+                  ? `Gigi posterior tampak sekitar ${(persp.shortfall * 100).toFixed(0)}% terlalu kecil dibanding insisif.`
+                  : `Insisif tampak sekitar ${((1 - 1 / (1 - persp.shortfall)) * 100).toFixed(0)}% terlalu kecil dibanding molar.`}{" "}
+                Lebar tiap gigi dan Bolton tidak dapat diandalkan dari foto ini; susunan gigi dan diskrepansi panjang lengkung kurang terpengaruh. Ulangi foto dengan kaca
+                oklusal tegak lurus terhadap bidang oklusal, atau ukur gigi yang terdampak dengan kaliper.
               </div>
             )}
           </section>
 
           <section className="panel stack">
             <div className="row" style={{ justifyContent: "space-between" }}>
-              <h3>Mesiodistal widths (mm)</h3>
-              <button type="button" className="ai" disabled={ai.busy || !apiKey || !img} onClick={runAi}>{ai.busy ? "Detecting…" : "AI detect"}</button>
+              <h3>Lebar mesiodistal (mm)</h3>
+              <button type="button" className="ai" disabled={ai.busy || !apiKey || !img} onClick={runAi}>{ai.busy ? "Mendeteksi…" : "Deteksi AI"}</button>
             </div>
             {ai.error && <p className="error small" role="alert">{ai.error}</p>}
             {model.aiUnreviewed.length > 0 && (
               <div className="callout warn small">
-                AI points on {model.aiUnreviewed.join(", ")} need review.{" "}
-                <button type="button" className="link" onClick={() => upd((m) => void (m.aiUnreviewed = []))}>Mark all reviewed</button>
+                Titik AI pada {model.aiUnreviewed.join(", ")} perlu diperiksa.{" "}
+                <button type="button" className="link" onClick={() => upd((m) => void (m.aiUnreviewed = []))}>Tandai semua sudah diperiksa</button>
               </div>
             )}
             <table>
               <thead>
-                <tr><th>Tooth</th><th className="r">From photo</th>{showCaliper && <th className="r">Caliper override</th>}</tr>
+                <tr><th>Gigi</th><th className="r">Dari foto</th>{showCaliper && <th className="r">Penimpaan kaliper</th>}</tr>
               </thead>
               <tbody>
                 {teeth.map((t) => {
@@ -297,13 +297,13 @@ export function ModelsTab() {
                         <button type="button" className="link" onClick={() => { setMode("teeth"); setCursor({ tooth: t, side: "m" }); }} title={toothName(t)}>{t}</button>
                         {unrev.has(t) && <span className="tag ai">AI</span>}
                       </td>
-                      <td className="r num">{photo != null ? photo.toFixed(1) : p?.m && p?.d ? <span className="small muted">needs scale</span> : "–"}</td>
+                      <td className="r num">{photo != null ? photo.toFixed(1) : p?.m && p?.d ? <span className="small muted">perlu skala</span> : "–"}</td>
                       {showCaliper && <td className="r">
                         <input
                           type="number"
                           step={0.1}
                           min={0}
-                          aria-label={`Caliper width ${t}`}
+                          aria-label={`Lebar kaliper ${t}`}
                           value={model.manualWidths[t] ?? ""}
                           onChange={(e) => upd((m) => {
                             if (e.target.value === "") delete m.manualWidths[t];
@@ -318,31 +318,31 @@ export function ModelsTab() {
               </tbody>
             </table>
             <label className="small check">
-              <input type="checkbox" checked={showCaliper} onChange={(e) => setShowCaliper(e.target.checked)} /> Show caliper override column (a typed value replaces the photo width
-              for that tooth)
+              <input type="checkbox" checked={showCaliper} onChange={(e) => setShowCaliper(e.target.checked)} /> Tampilkan kolom penimpaan kaliper (nilai yang diketik menggantikan lebar dari foto
+              untuk gigi tersebut)
             </label>
           </section>
 
           <section className="panel stack">
-            <h3>Arch perimeter and widths</h3>
+            <h3>Perimeter dan lebar lengkung</h3>
             <p className="small">
-              Measured perimeter: <b className="num">{perimeter != null ? `${perimeter.toFixed(1)} mm` : "not measured"}</b>
+              Perimeter terukur: <b className="num">{perimeter != null ? `${perimeter.toFixed(1)} mm` : "belum diukur"}</b>
               {model.perimeterPoints.length > 0 && (
                 <>
                   {" "}
-                  <button type="button" className="link" onClick={() => upd((m) => void m.perimeterPoints.pop())}>Undo point</button>
-                  <button type="button" className="link danger" onClick={() => upd((m) => void (m.perimeterPoints = []))}>Clear</button>
+                  <button type="button" className="link" onClick={() => upd((m) => void m.perimeterPoints.pop())}>Batalkan titik</button>
+                  <button type="button" className="link danger" onClick={() => upd((m) => void (m.perimeterPoints = []))}>Hapus</button>
                 </>
               )}
             </p>
             <label className="field">
-              <span>Perimeter by brass wire or caliper segments (mm), overrides photo</span>
+              <span>Perimeter dengan brass wire atau segmen kaliper (mm), menimpa foto</span>
               <input type="number" step={0.1} min={0} value={model.manualPerimeter ?? ""} onChange={(e) => upd((m) => void (m.manualPerimeter = e.target.value === "" ? undefined : +e.target.value))} />
             </label>
             <div className="formgrid">
               {(["canine", "premolar", "molar"] as WidthKind[]).map((k) => (
                 <label key={k} className="field">
-                  <span>{k === "canine" ? "3–3" : k === "premolar" ? "4–4" : "6–6"} width (mm)</span>
+                  <span>Lebar {k === "canine" ? "3–3" : k === "premolar" ? "4–4" : "6–6"} (mm)</span>
                   <input
                     type="number"
                     step={0.1}
@@ -357,11 +357,11 @@ export function ModelsTab() {
             {arch === "lower" && (
               <div className="formgrid">
                 <label className="field">
-                  <span>Curve of Spee, right (mm)</span>
+                  <span>Kurva Spee, kanan (mm)</span>
                   <input type="number" step={0.5} min={0} value={model.speeRight ?? ""} onChange={(e) => upd((m) => void (m.speeRight = e.target.value === "" ? undefined : +e.target.value))} />
                 </label>
                 <label className="field">
-                  <span>Curve of Spee, left (mm)</span>
+                  <span>Kurva Spee, kiri (mm)</span>
                   <input type="number" step={0.5} min={0} value={model.speeLeft ?? ""} onChange={(e) => upd((m) => void (m.speeLeft = e.target.value === "" ? undefined : +e.target.value))} />
                 </label>
               </div>

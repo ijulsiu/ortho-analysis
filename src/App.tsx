@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { StoreContext, type Store } from "./hooks";
 import { emptyData, getApiKey, loadData, saveData, uid } from "./lib/storage";
-import { type AppData, type Patient, type Visit, type VisitStage, ageAt, emptyVisit } from "./lib/types";
+import { type AppData, type Patient, type Visit, type VisitStage, STAGE_LABEL, ageAt, emptyVisit } from "./lib/types";
 import { RecordsTab } from "./pages/RecordsTab";
 import { CephTab } from "./pages/CephTab";
 import { ModelsTab } from "./pages/ModelsTab";
@@ -14,14 +14,14 @@ import { SettingsPage } from "./pages/SettingsPage";
 import { PatientForm } from "./pages/PatientForm";
 
 const TABS = [
-  ["records", "Records"],
-  ["ceph", "Cephalometric"],
-  ["models", "Tooth size & space"],
-  ["clinical", "Clinical exam"],
-  ["pano", "Panoramic"],
-  ["analysis", "Diagnosis & plan"],
-  ["sim", "Simulation"],
-  ["progress", "Progress"],
+  ["records", "Data & foto"],
+  ["ceph", "Sefalometri"],
+  ["models", "Ukuran gigi & ruang"],
+  ["clinical", "Pemeriksaan klinis"],
+  ["pano", "Panoramik"],
+  ["analysis", "Diagnosis & rencana"],
+  ["sim", "Simulasi"],
+  ["progress", "Perkembangan"],
 ] as const;
 type Tab = (typeof TABS)[number][0];
 
@@ -64,7 +64,7 @@ export default function App() {
   );
   const visit = visits.find((v) => v.id === visitId) ?? visits[visits.length - 1] ?? null;
 
-  if (!data) return <div className="empty-state">Loading records…</div>;
+  if (!data) return <div className="empty-state">Memuat data…</div>;
 
   const addVisit = (stage: VisitStage) => {
     if (!patient) return;
@@ -116,9 +116,9 @@ export default function App() {
   return (
     <div className="app">
       <aside className="sidebar">
-        <div className="brand">Ortho Analysis</div>
-        <button type="button" className="primary" onClick={() => setView("new")}>New patient</button>
-        <input type="search" placeholder="Search patients" aria-label="Search patients" value={query} onChange={(e) => setQuery(e.target.value)} />
+        <div className="brand">Analisis Ortodonti</div>
+        <button type="button" className="primary" onClick={() => setView("new")}>Pasien baru</button>
+        <input type="search" placeholder="Cari pasien" aria-label="Cari pasien" value={query} onChange={(e) => setQuery(e.target.value)} />
         <ul className="plist">
           {filtered.map((p) => (
             <li key={p.id}>
@@ -132,18 +132,18 @@ export default function App() {
                 }}
               >
                 {p.name}
-                <div className="small muted">{p.recordNo || "No record number"}</div>
+                <div className="small muted">{p.recordNo || "Tanpa nomor rekam medis"}</div>
               </button>
             </li>
           ))}
-          {data.patients.length === 0 && <li className="small muted">No patients yet. Create one to start.</li>}
+          {data.patients.length === 0 && <li className="small muted">Belum ada pasien. Buat pasien baru untuk mulai.</li>}
         </ul>
         <div style={{ marginTop: "auto" }} className="stack">
-          <button type="button" onClick={() => setView("settings")}>Settings & backup</button>
+          <button type="button" onClick={() => setView("settings")}>Pengaturan & cadangan</button>
           <div className="small muted" role="status">
-            {saveState === "saving" ? "Saving…" : saveState === "error" ? <span className="error">Save failed: export a backup.</span> : "All changes saved in this browser."}
+            {saveState === "saving" ? "Menyimpan…" : saveState === "error" ? <span className="error">Gagal menyimpan: ekspor cadangan.</span> : "Semua perubahan tersimpan di browser ini."}
           </div>
-          {loadError && <div className="small error">Could not open local storage: {loadError}</div>}
+          {loadError && <div className="small error">Penyimpanan lokal tidak bisa dibuka: {loadError}</div>}
         </div>
       </aside>
 
@@ -179,8 +179,8 @@ export default function App() {
         )}
         {view === "patient" && !patient && (
           <div className="empty-state">
-            <h1>Select or create a patient</h1>
-            <p>Records stay in this browser. Nothing is uploaded unless you use an AI feature with your own API key.</p>
+            <h1>Pilih atau buat pasien</h1>
+            <p>Data tetap di browser ini. Tidak ada yang diunggah kecuali Anda memakai fitur AI dengan API key Anda sendiri.</p>
           </div>
         )}
         {view === "patient" && patient && store && visit && (
@@ -189,26 +189,26 @@ export default function App() {
               <div>
                 <h1>{patient.name}</h1>
                 <div className="muted small">
-                  {patient.sex === "female" ? "Female" : "Male"}
-                  {age != null ? `, ${age.toFixed(1)} years at this visit` : ""}
+                  {patient.sex === "female" ? "Perempuan" : "Laki-laki"}
+                  {age != null ? `, ${age.toFixed(1)} tahun pada kunjungan ini` : ""}
                   {patient.recordNo ? ` · ${patient.recordNo}` : ""}
-                  {patient.chiefComplaint ? ` · Complaint: ${patient.chiefComplaint}` : ""}
+                  {patient.chiefComplaint ? ` · Keluhan: ${patient.chiefComplaint}` : ""}
                 </div>
               </div>
               <div className="row">
                 <label className="field">
-                  <span>Visit</span>
+                  <span>Kunjungan</span>
                   <select value={visit.id} onChange={(e) => setVisitId(e.target.value)}>
                     {visits.map((v) => (
                       <option key={v.id} value={v.id}>
-                        {v.label} · {v.date} · {v.stage}
+                        {v.label} · {v.date} · {STAGE_LABEL[v.stage]}
                       </option>
                     ))}
                   </select>
                 </label>
                 <VisitEditor visit={visit} onChange={(fn) => store.updateVisit(fn)} />
-                <button type="button" onClick={() => addVisit("Progress")}>New visit</button>
-                <button type="button" onClick={() => setView("edit")}>Edit patient</button>
+                <button type="button" onClick={() => addVisit("Progress")}>Kunjungan baru</button>
+                <button type="button" onClick={() => setView("edit")}>Ubah data pasien</button>
               </div>
             </div>
             <div className="tabs" role="tablist">
@@ -239,14 +239,14 @@ function VisitEditor({ visit, onChange }: { visit: Visit; onChange: (fn: (v: Vis
   return (
     <>
       <label className="field">
-        <span>Date</span>
+        <span>Tanggal</span>
         <input type="date" value={visit.date} onChange={(e) => onChange((v) => void (v.date = e.target.value))} />
       </label>
       <label className="field">
-        <span>Stage</span>
+        <span>Tahap</span>
         <select value={visit.stage} onChange={(e) => onChange((v) => void (v.stage = e.target.value as VisitStage))}>
           {(["Initial records", "Progress", "Debond", "Retention"] as VisitStage[]).map((s) => (
-            <option key={s}>{s}</option>
+            <option key={s} value={s}>{STAGE_LABEL[s]}</option>
           ))}
         </select>
       </label>

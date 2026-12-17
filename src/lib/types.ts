@@ -33,18 +33,18 @@ export type ImageKind =
   | "other";
 
 export const IMAGE_KIND_LABEL: Record<ImageKind, string> = {
-  ceph: "Lateral cephalogram",
-  pano: "Panoramic",
-  "occlusal-upper": "Upper occlusal",
-  "occlusal-lower": "Lower occlusal",
-  "intraoral-front": "Intraoral frontal",
-  "intraoral-right": "Intraoral right",
-  "intraoral-left": "Intraoral left",
-  "extraoral-front": "Extraoral frontal",
-  "extraoral-smile": "Extraoral smile",
-  "extraoral-profile": "Extraoral profile",
-  "extraoral-45": "Extraoral 45°",
-  other: "Other",
+  ceph: "Sefalogram lateral",
+  pano: "Panoramik",
+  "occlusal-upper": "Oklusal rahang atas",
+  "occlusal-lower": "Oklusal rahang bawah",
+  "intraoral-front": "Intraoral depan",
+  "intraoral-right": "Intraoral kanan",
+  "intraoral-left": "Intraoral kiri",
+  "extraoral-front": "Ekstraoral depan",
+  "extraoral-smile": "Ekstraoral senyum",
+  "extraoral-profile": "Ekstraoral profil",
+  "extraoral-45": "Ekstraoral 45°",
+  other: "Lainnya",
 };
 
 export interface ImageRef {
@@ -103,11 +103,30 @@ export interface ArchModel {
 export type MolarClass = "I" | "II-half" | "II-full" | "III-half" | "III-full";
 
 export const MOLAR_CLASS_LABEL: Record<MolarClass, string> = {
-  I: "Class I",
-  "II-half": "Class II, end-on (½ unit)",
-  "II-full": "Class II, full unit",
-  "III-half": "Class III, ½ unit",
-  "III-full": "Class III, full unit",
+  I: "Kelas I",
+  "II-half": "Kelas II, end-on (½ unit)",
+  "II-full": "Kelas II, 1 unit penuh",
+  "III-half": "Kelas III, ½ unit",
+  "III-full": "Kelas III, 1 unit penuh",
+};
+
+/** Indonesian labels for the stored English values of the clinical exam selects. */
+export const CLINICAL_VALUE_LABEL: Record<string, string> = {
+  convex: "cembung",
+  straight: "lurus",
+  concave: "cekung",
+  symmetric: "simetris",
+  "mild asymmetry": "asimetri ringan",
+  "marked asymmetry": "asimetri nyata",
+  competent: "kompeten",
+  "potentially competent": "potensial kompeten",
+  incompetent: "tidak kompeten",
+  low: "rendah",
+  average: "sedang",
+  high: "tinggi",
+  good: "baik",
+  fair: "cukup",
+  poor: "buruk",
 };
 
 export interface Clinical {
@@ -152,6 +171,13 @@ export interface TreatmentLog {
 }
 
 export type VisitStage = "Initial records" | "Progress" | "Debond" | "Retention";
+
+export const STAGE_LABEL: Record<VisitStage, string> = {
+  "Initial records": "Data awal",
+  Progress: "Kontrol",
+  Debond: "Debonding",
+  Retention: "Retensi",
+};
 
 export interface Visit {
   id: string;

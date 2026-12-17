@@ -2,7 +2,7 @@ import { useImageUrl } from "../hooks";
 import type { Analysis } from "../lib/derive";
 import type { Diagnosis } from "../lib/diagnosis";
 import { boltonPlans, type ArchSpace } from "../lib/space";
-import { toothName } from "../lib/teeth";
+import { toothNameEn } from "../lib/teeth";
 import type { Patient, Visit } from "../lib/types";
 
 export type Lang = "en" | "id";
@@ -19,7 +19,7 @@ const ID_TYPE: Record<number, string> = {
   8: "gigi geraham bungsu",
 };
 
-const tooth = (t: number, lang: Lang) => (lang === "id" ? `${ID_TYPE[t % 10]} ${ID_QUADRANT[Math.floor(t / 10)]} (${t})` : `${toothName(t)} (${t})`);
+const tooth = (t: number, lang: Lang) => (lang === "id" ? `${ID_TYPE[t % 10]} ${ID_QUADRANT[Math.floor(t / 10)]} (${t})` : `${toothNameEn(t)} (${t})`);
 
 const T = {
   en: {

@@ -28,7 +28,7 @@ export const INCISORS: Record<Arch, number[]> = {
   lower: [42, 41, 31, 32],
 };
 
-const TYPE: Record<number, string> = {
+const TYPE_EN: Record<number, string> = {
   1: "central incisor",
   2: "lateral incisor",
   3: "canine",
@@ -39,15 +39,38 @@ const TYPE: Record<number, string> = {
   8: "third molar",
 };
 
-const QUADRANT: Record<number, string> = {
+const QUADRANT_EN: Record<number, string> = {
   1: "upper right",
   2: "upper left",
   3: "lower left",
   4: "lower right",
 };
 
+const TYPE: Record<number, string> = {
+  1: "insisif sentral",
+  2: "insisif lateral",
+  3: "kaninus",
+  4: "premolar pertama",
+  5: "premolar kedua",
+  6: "molar pertama",
+  7: "molar kedua",
+  8: "molar ketiga",
+};
+
+const QUADRANT: Record<number, string> = {
+  1: "kanan atas",
+  2: "kiri atas",
+  3: "kiri bawah",
+  4: "kanan bawah",
+};
+
+/** Indonesian clinical name, e.g. "premolar pertama kanan atas". */
 export function toothName(fdi: number): string {
-  return `${QUADRANT[Math.floor(fdi / 10)]} ${TYPE[fdi % 10]}`;
+  return `${TYPE[fdi % 10]} ${QUADRANT[Math.floor(fdi / 10)]}`;
+}
+
+export function toothNameEn(fdi: number): string {
+  return `${QUADRANT_EN[Math.floor(fdi / 10)]} ${TYPE_EN[fdi % 10]}`;
 }
 
 export function archOf(fdi: number): Arch {
@@ -68,6 +91,19 @@ export type ToothStatus =
   | "restored"
   | "root-treated"
   | "crowned";
+
+export const TOOTH_STATUS_LABEL: Record<ToothStatus, string> = {
+  present: "ada",
+  missing: "hilang",
+  unerupted: "belum erupsi",
+  impacted: "impaksi",
+  extracted: "sudah dicabut",
+  "retained deciduous": "persistensi gigi susu",
+  carious: "karies",
+  restored: "tumpatan",
+  "root-treated": "perawatan saluran akar",
+  crowned: "mahkota",
+};
 
 export const TOOTH_STATUSES: ToothStatus[] = [
   "present",

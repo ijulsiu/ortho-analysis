@@ -22,52 +22,52 @@ export interface AnbRule {
   eastmanCorrection: boolean;
 }
 
-const UMEDS = "Eastman standard as taught in Indonesian dental schools (umeds.id, Analisa Sefalometri).";
+const UMEDS = "Standar Eastman yang diajarkan di FKG Indonesia (umeds.id, Analisa Sefalometri).";
 
 const USU =
-  "Deutero-Malay dental students, FKG Universitas Sumatera Utara (mean). SD 2.88 is the value that study cites from Munandar (1992), Deutero-Malay norms.";
+  "Mahasiswa FKG Universitas Sumatera Utara ras Deutero-Melayu (rerata). SD 2,88 adalah nilai yang dikutip studi tersebut dari Munandar (1992), norma Deutero-Melayu.";
 
 export const NORM_PRESETS: NormPreset[] = [
   {
     id: "caucasian",
-    label: "Published defaults (largely Caucasian)",
-    description: "The original values of each analysis: Steiner, Downs, Tweed, McNamara, Jarabak, Ricketts E-line and others.",
+    label: "Standar publikasi (umumnya Kaukasoid)",
+    description: "Nilai asli tiap analisis: Steiner, Downs, Tweed, McNamara, Jarabak, E-line Ricketts dan lainnya.",
     values: {},
   },
   {
     id: "deutero-malay",
-    label: "Deutero-Malay (partial, verify)",
+    label: "Deutero-Melayu (sebagian, perlu verifikasi)",
     description:
-      "Only the values that could be traced to a Deutero-Malay or Malay sample are replaced; every other measure keeps the published default. " +
-      "Check each value against the original paper, and enter your department's full Deutero-Malay table in the override columns.",
+      "Hanya nilai yang dapat ditelusuri ke sampel Deutero-Melayu atau Melayu yang diganti; ukuran lain tetap memakai standar publikasi. " +
+      "Periksa tiap nilai dengan makalah aslinya, dan isi tabel Deutero-Melayu lengkap dari departemen Anda di kolom penimpaan.",
     values: {
       SNA: { mean: 83.2, sd: 2.9, source: USU },
       SNB: { mean: 80.1, sd: 2.9, source: USU },
-      ANB: { mean: 3.2, sd: 2, source: "Difference of the SNA and SNB means above; SD kept from Steiner." },
+      ANB: { mean: 3.2, sd: 2, source: "Selisih rerata SNA dan SNB di atas; SD tetap dari Steiner." },
       Interincisal: {
         mean: 121,
         sd: 6,
-        source: "Malaysian Malay adults, Steiner analysis (Mohammad et al., Scientific Research and Essays 2011). SD not available; Steiner SD kept.",
+        source: "Orang dewasa Melayu Malaysia, analisis Steiner (Mohammad dkk., Scientific Research and Essays 2011). SD tidak tersedia; SD Steiner dipakai.",
       },
     },
   },
   {
     id: "eastman",
-    label: "Eastman (Indonesian teaching, umeds)",
+    label: "Eastman (materi kuliah Indonesia, umeds)",
     description:
-      "Eastman standard values (UK, Caucasian sample) as taught in Indonesian dental schools. " +
-      "Skeletal class uses the Eastman-corrected ANB with Class I at 2–4°. Measures Eastman does not cover keep the published default.",
+      "Nilai standar Eastman (sampel Kaukasoid Inggris) seperti yang diajarkan di FKG Indonesia. " +
+      "Kelas skeletal memakai ANB koreksi Eastman dengan Kelas I pada 2–4°. Ukuran yang tidak dicakup Eastman tetap memakai standar publikasi.",
     anbClassI: { low: 2, high: 4, source: UMEDS },
     eastmanCorrection: true,
     values: {
       SNA: { mean: 81, sd: 3, source: UMEDS },
       SNB: { mean: 78, sd: 3, source: UMEDS },
       ANB: { mean: 3, sd: 2, source: UMEDS },
-      "U1-PP": { mean: 109, sd: 6, source: `${UMEDS} Upper incisor to maxillary plane.` },
-      IMPA: { mean: 93, sd: 6, source: `${UMEDS} Lower incisor to mandibular plane; alternative norm 120° minus MMPA.` },
+      "U1-PP": { mean: 109, sd: 6, source: `${UMEDS} Insisif atas terhadap bidang maksila.` },
+      IMPA: { mean: 93, sd: 6, source: `${UMEDS} Insisif bawah terhadap bidang mandibula; norma alternatif 120° dikurangi MMPA.` },
       Interincisal: { mean: 135, sd: 10, source: UMEDS },
-      FMA: { mean: 27, sd: 5, source: `${UMEDS} Frankfort to mandibular plane (FMPA).` },
-      Nasolabial: { mean: 100, sd: 8, source: "Eastman simple cephalometric analysis (umeds.id)." },
+      FMA: { mean: 27, sd: 5, source: `${UMEDS} Bidang Frankfort terhadap bidang mandibula (FMPA).` },
+      Nasolabial: { mean: 100, sd: 8, source: "Analisis sefalometri sederhana Eastman (umeds.id)." },
     },
   },
 ];

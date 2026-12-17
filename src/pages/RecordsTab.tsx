@@ -27,18 +27,18 @@ function Thumb({ img, onKind, onDelete }: { img: ImageRef; onKind: (k: ImageKind
     <div className="thumb">
       {url ? <img src={url} alt={`${IMAGE_KIND_LABEL[img.kind]}: ${img.name}`} /> : <div style={{ height: 130 }} />}
       <div className="meta">
-        <select aria-label="Image type" value={img.kind} onChange={(e) => onKind(e.target.value as ImageKind)}>
+        <select aria-label="Jenis gambar" value={img.kind} onChange={(e) => onKind(e.target.value as ImageKind)}>
           {KINDS.map((k) => (
             <option key={k} value={k}>{IMAGE_KIND_LABEL[k]}</option>
           ))}
         </select>
         <span className="muted" title={img.name}>{img.width} × {img.height}px</span>
         {!confirm ? (
-          <button type="button" className="link danger" onClick={() => setConfirm(true)}>Remove</button>
+          <button type="button" className="link danger" onClick={() => setConfirm(true)}>Hapus</button>
         ) : (
           <span className="row">
-            <button type="button" className="link danger" onClick={onDelete}>Confirm remove</button>
-            <button type="button" className="link" onClick={() => setConfirm(false)}>Keep</button>
+            <button type="button" className="link danger" onClick={onDelete}>Ya, hapus</button>
+            <button type="button" className="link" onClick={() => setConfirm(false)}>Jangan</button>
           </span>
         )}
       </div>
@@ -62,7 +62,7 @@ export function RecordsTab() {
     try {
       for (const f of Array.from(files)) {
         if (!f.type.startsWith("image/")) {
-          setUploadErr(`${f.name} is not an image. Export DICOM files to JPEG or PNG first.`);
+          setUploadErr(`${f.name} bukan gambar. Ekspor file DICOM ke JPEG atau PNG dulu.`);
           continue;
         }
         const id = uid();
@@ -101,7 +101,7 @@ export function RecordsTab() {
           if (val === undefined) continue;
           if (v.clinical[k] === undefined || v.clinical[k] === false) (v.clinical as Record<string, unknown>)[k] = val;
         }
-        if (res.notes) v.clinical.notes = [v.clinical.notes, `AI photo review: ${res.notes}`].filter(Boolean).join("\n\n");
+        if (res.notes) v.clinical.notes = [v.clinical.notes, `Telaah foto oleh AI: ${res.notes}`].filter(Boolean).join("\n\n");
       });
       setAiNotes(res.notes);
     }, aiErrorMessage);
@@ -109,23 +109,23 @@ export function RecordsTab() {
   return (
     <div className="stack">
       <section className="panel stack">
-        <h2>Add records for {visit.label}</h2>
+        <h2>Tambah data untuk {visit.label}</h2>
         <p className="muted small">
-          Upload the lateral cephalogram, panoramic, occlusal photos or cast scans (with a ruler in view), and intraoral and extraoral photos. Images stay in
-          this browser.
+          Unggah sefalogram lateral, panoramik, foto oklusal atau scan model studi (dengan penggaris terlihat), serta foto intraoral dan ekstraoral. Gambar tetap
+          di browser ini.
         </p>
         <div className="row">
           <label className="field">
-            <span>Image type</span>
+            <span>Jenis gambar</span>
             <select value={kind} onChange={(e) => setKind(e.target.value as ImageKind | "auto")}>
-              <option value="auto">Detect from file name</option>
+              <option value="auto">Deteksi dari nama file</option>
               {KINDS.map((k) => (
                 <option key={k} value={k}>{IMAGE_KIND_LABEL[k]}</option>
               ))}
             </select>
           </label>
           <label className="btn primary" style={{ alignSelf: "flex-end", background: "var(--accent)", color: "#fff" }}>
-            {uploading ? "Adding…" : "Choose images"}
+            {uploading ? "Menambahkan…" : "Pilih gambar"}
             <input type="file" accept="image/*" multiple hidden disabled={uploading} onChange={(e) => onFiles(e.target.files)} />
           </label>
         </div>
@@ -133,11 +133,11 @@ export function RecordsTab() {
       </section>
 
       {visit.images.length === 0 ? (
-        <div className="panel empty-state">No images for this visit yet.</div>
+        <div className="panel empty-state">Belum ada gambar untuk kunjungan ini.</div>
       ) : (
         <section className="panel stack">
-          <h2>Images ({visit.images.length})</h2>
-          <p className="muted small">Set the type of each image so the analysis tabs can find it.</p>
+          <h2>Gambar ({visit.images.length})</h2>
+          <p className="muted small">Tentukan jenis tiap gambar agar tab analisis dapat menemukannya.</p>
           <div className="gallery">
             {visit.images.map((img) => (
               <Thumb
@@ -168,16 +168,16 @@ export function RecordsTab() {
       )}
 
       <section className="panel stack">
-        <h2>AI photo review</h2>
+        <h2>Telaah foto dengan AI</h2>
         <p className="muted small">
-          Reads the intraoral, extraoral and occlusal photos and pre-fills empty clinical exam fields (molar and canine relation, profile, lips, crossbites).
-          Fields you already filled are kept. Verify everything clinically.
+          Membaca foto intraoral, ekstraoral dan oklusal lalu mengisi kolom pemeriksaan klinis yang masih kosong (relasi molar dan kaninus, profil, bibir, gigitan silang).
+          Kolom yang sudah Anda isi tidak diubah. Verifikasi semuanya secara klinis.
         </p>
         <div className="row">
           <button type="button" className="ai" disabled={ai.busy || photos.length === 0 || !apiKey} onClick={reviewPhotos}>
-            {ai.busy ? "Reviewing photos…" : `Review ${photos.length} photos with AI`}
+            {ai.busy ? "Menelaah foto…" : `Telaah ${photos.length} foto dengan AI`}
           </button>
-          {!apiKey && <span className="small muted">Add an API key in Settings to enable.</span>}
+          {!apiKey && <span className="small muted">Tambahkan API key di Pengaturan untuk mengaktifkan.</span>}
         </div>
         {ai.error && <p className="error" role="alert">{ai.error}</p>}
         {aiNotes && <p className="callout">{aiNotes}</p>}

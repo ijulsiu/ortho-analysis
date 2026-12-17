@@ -96,7 +96,7 @@ export async function exportBackup(data: AppData): Promise<Blob> {
 
 export async function importBackup(file: File): Promise<AppData> {
   const parsed = JSON.parse(await file.text());
-  if (parsed?.format !== "ortho-analysis-backup" || !parsed.data?.patients) throw new Error("This file is not an Ortho Analysis backup.");
+  if (parsed?.format !== "ortho-analysis-backup" || !parsed.data?.patients) throw new Error("File ini bukan cadangan Analisis Ortodonti.");
   for (const [id, dataUrl] of Object.entries(parsed.images as Record<string, string>)) {
     const blob = await (await fetch(dataUrl)).blob();
     await putImage(id, blob);

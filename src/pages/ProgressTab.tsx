@@ -3,7 +3,7 @@ import { useImageUrl, useStore } from "../hooks";
 import { analyse, mmPerPx } from "../lib/derive";
 import { diagnose } from "../lib/diagnosis";
 import { type Pt, sub } from "../lib/geometry";
-import { IMAGE_KIND_LABEL, type ImageKind, type TreatmentLog, type Visit } from "../lib/types";
+import { IMAGE_KIND_LABEL, STAGE_LABEL, type ImageKind, type TreatmentLog, type Visit } from "../lib/types";
 
 const METRICS: { id: string; label: string; unit: string; get: (r: Row) => number | null | undefined }[] = [
   { id: "ANB", label: "ANB", unit: "°", get: (r) => r.v.ANB },
@@ -11,13 +11,13 @@ const METRICS: { id: string; label: string; unit: string; get: (r: Row) => numbe
   { id: "FMA", label: "FMA", unit: "°", get: (r) => r.v.FMA },
   { id: "U1-SN", label: "U1–SN", unit: "°", get: (r) => r.v["U1-SN"] },
   { id: "IMPA", label: "IMPA", unit: "°", get: (r) => r.v.IMPA },
-  { id: "Interincisal", label: "Interincisal", unit: "°", get: (r) => r.v.Interincisal },
-  { id: "UL-E", label: "Upper lip–E", unit: "mm", get: (r) => r.v["UL-E"] },
-  { id: "LL-E", label: "Lower lip–E", unit: "mm", get: (r) => r.v["LL-E"] },
+  { id: "Interincisal", label: "Interinsisal", unit: "°", get: (r) => r.v.Interincisal },
+  { id: "UL-E", label: "Bibir atas–E", unit: "mm", get: (r) => r.v["UL-E"] },
+  { id: "LL-E", label: "Bibir bawah–E", unit: "mm", get: (r) => r.v["LL-E"] },
   { id: "overjet", label: "Overjet", unit: "mm", get: (r) => r.visit.clinical.overjet },
   { id: "overbite", label: "Overbite", unit: "mm", get: (r) => r.visit.clinical.overbite },
-  { id: "upperSpace", label: "Upper space", unit: "mm", get: (r) => r.upperTotal },
-  { id: "lowerSpace", label: "Lower space", unit: "mm", get: (r) => r.lowerTotal },
+  { id: "upperSpace", label: "Ruang RA", unit: "mm", get: (r) => r.upperTotal },
+  { id: "lowerSpace", label: "Ruang RB", unit: "mm", get: (r) => r.lowerTotal },
 ];
 
 interface Row {
@@ -71,7 +71,7 @@ const OUTLINES: string[][] = [
 /** Sella–Nasion superimposition: S at origin, SN along +x, millimetre units. */
 function Superimposition({ visits }: { visits: Visit[] }) {
   const usable = visits.filter((v) => v.ceph.landmarks.S && v.ceph.landmarks.N && mmPerPx(v.ceph.calibration));
-  if (usable.length < 2) return <p className="muted small">Needs two or more calibrated tracings with S and N.</p>;
+  if (usable.length < 2) return <p className="muted small">Perlu dua atau lebih tracing terkalibrasi dengan S dan N.</p>;
   const transformed = usable.map((v) => {
     const { S, N } = v.ceph.landmarks;
     const k = mmPerPx(v.ceph.calibration)!;
@@ -95,7 +95,7 @@ function Superimposition({ visits }: { visits: Visit[] }) {
   const maxY = Math.max(...all.map((p) => p.y)) + 10;
   return (
     <div>
-      <svg viewBox={`${minX} ${minY} ${maxX - minX} ${maxY - minY}`} style={{ width: "100%", maxHeight: 520, background: "#fff" }} role="img" aria-label="Cephalometric superimposition on SN registered at S">
+      <svg viewBox={`${minX} ${minY} ${maxX - minX} ${maxY - minY}`} style={{ width: "100%", maxHeight: 520, background: "#fff" }} role="img" aria-label="Superimposisi sefalometri pada SN dengan registrasi di S">
         <line x1={minX} y1={0} x2={maxX} y2={0} stroke="#c2c8ce" strokeWidth={0.4} strokeDasharray="2 2" />
         {transformed.map((t, i) => (
           <g key={t.v.id} stroke={COLORS[i % COLORS.length]} fill="none" strokeWidth={0.6}>
@@ -112,7 +112,7 @@ function Superimposition({ visits }: { visits: Visit[] }) {
           <span key={t.v.id}><span className="dot" style={{ background: COLORS[i % COLORS.length] }} /> {t.v.label} ({t.v.date})</span>
         ))}
       </div>
-      <p className="small muted">Registered on S, oriented on SN. Best for overall change; use structural superimposition for growth assessment.</p>
+      <p className="small muted">Registrasi di S, orientasi pada SN. Cocok untuk perubahan keseluruhan; pakai superimposisi struktural untuk menilai pertumbuhan.</p>
     </div>
   );
 }
@@ -120,10 +120,10 @@ function Superimposition({ visits }: { visits: Visit[] }) {
 function CompareImage({ visit, kind }: { visit: Visit | undefined; kind: ImageKind }) {
   const img = visit?.images.find((i) => i.kind === kind);
   const url = useImageUrl(img?.id);
-  if (!visit) return <div className="muted small">Choose a visit</div>;
+  if (!visit) return <div className="muted small">Pilih kunjungan</div>;
   return (
     <figure style={{ margin: 0 }}>
-      {url ? <img src={url} alt={`${IMAGE_KIND_LABEL[kind]} at ${visit.label}`} /> : <div className="panel muted small">No {IMAGE_KIND_LABEL[kind].toLowerCase()} at {visit.label}</div>}
+      {url ? <img src={url} alt={`${IMAGE_KIND_LABEL[kind]} pada ${visit.label}`} /> : <div className="panel muted small">Tidak ada {IMAGE_KIND_LABEL[kind].toLowerCase()} pada {visit.label}</div>}
       <figcaption className="small muted">{visit.label} · {visit.date}</figcaption>
     </figure>
   );
@@ -149,29 +149,29 @@ export function ProgressTab({ onOpenVisit }: { onOpenVisit: (id: string) => void
   return (
     <div className="stack">
       <section className="panel stack">
-        <h2>Appointment log for {visit.label}</h2>
+        <h2>Catatan kunjungan {visit.label}</h2>
         <div className="formgrid">
-          <label className="field"><span>Appliance</span><input value={log.appliance ?? ""} onChange={(e) => setLog("appliance", e.target.value)} placeholder="MBT 0.022 brackets" /></label>
-          <label className="field"><span>Upper archwire</span><input value={log.upperWire ?? ""} onChange={(e) => setLog("upperWire", e.target.value)} placeholder="0.014 NiTi" /></label>
-          <label className="field"><span>Lower archwire</span><input value={log.lowerWire ?? ""} onChange={(e) => setLog("lowerWire", e.target.value)} /></label>
-          <label className="field"><span>Elastics</span><input value={log.elastics ?? ""} onChange={(e) => setLog("elastics", e.target.value)} placeholder="Class II 3/16 in, 4.5 oz" /></label>
-          <label className="field"><span>Next visit</span><input type="date" value={log.nextVisit ?? ""} onChange={(e) => setLog("nextVisit", e.target.value)} /></label>
+          <label className="field"><span>Alat</span><input value={log.appliance ?? ""} onChange={(e) => setLog("appliance", e.target.value)} placeholder="Braket MBT 0.022" /></label>
+          <label className="field"><span>Kawat RA</span><input value={log.upperWire ?? ""} onChange={(e) => setLog("upperWire", e.target.value)} placeholder="0.014 NiTi" /></label>
+          <label className="field"><span>Kawat RB</span><input value={log.lowerWire ?? ""} onChange={(e) => setLog("lowerWire", e.target.value)} /></label>
+          <label className="field"><span>Elastik</span><input value={log.elastics ?? ""} onChange={(e) => setLog("elastics", e.target.value)} placeholder="Kelas II 3/16 in, 4,5 oz" /></label>
+          <label className="field"><span>Kunjungan berikutnya</span><input type="date" value={log.nextVisit ?? ""} onChange={(e) => setLog("nextVisit", e.target.value)} /></label>
         </div>
-        <label className="field"><span>Procedures done</span><input value={log.procedures ?? ""} onChange={(e) => setLog("procedures", e.target.value)} placeholder="Bonding, extraction of 14 24, IPR 0.3 mm 32/33" /></label>
-        <label className="field"><span>Notes</span><textarea value={log.notes ?? ""} onChange={(e) => setLog("notes", e.target.value)} /></label>
+        <label className="field"><span>Tindakan yang dilakukan</span><input value={log.procedures ?? ""} onChange={(e) => setLog("procedures", e.target.value)} placeholder="Bonding, ekstraksi 14 24, IPR 0,3 mm 32/33" /></label>
+        <label className="field"><span>Catatan</span><textarea value={log.notes ?? ""} onChange={(e) => setLog("notes", e.target.value)} /></label>
       </section>
 
       <section className="panel stack">
-        <h2>Timeline</h2>
+        <h2>Linimasa</h2>
         <div style={{ overflowX: "auto" }}>
           <table>
             <thead>
               <tr>
-                <th>Visit</th>
-                <th>Date</th>
-                <th>Stage</th>
+                <th>Kunjungan</th>
+                <th>Tanggal</th>
+                <th>Tahap</th>
                 {METRICS.map((m) => <th key={m.id} className="r">{m.label}</th>)}
-                <th>Wires / elastics</th>
+                <th>Kawat / elastik</th>
               </tr>
             </thead>
             <tbody>
@@ -179,19 +179,19 @@ export function ProgressTab({ onOpenVisit }: { onOpenVisit: (id: string) => void
                 <tr key={r.visit.id} className={r.visit.id === visit.id ? "mild" : ""}>
                   <td><button type="button" className="link" onClick={() => onOpenVisit(r.visit.id)}>{r.visit.label}</button></td>
                   <td className="num">{r.visit.date}</td>
-                  <td>{r.visit.stage}</td>
+                  <td>{STAGE_LABEL[r.visit.stage]}</td>
                   {METRICS.map((m) => {
                     const val = m.get(r);
                     return <td key={m.id} className="r num">{val != null ? val.toFixed(1) : "–"}</td>;
                   })}
-                  <td className="small">{[r.visit.log.upperWire && `U ${r.visit.log.upperWire}`, r.visit.log.lowerWire && `L ${r.visit.log.lowerWire}`, r.visit.log.elastics].filter(Boolean).join(" · ") || "–"}</td>
+                  <td className="small">{[r.visit.log.upperWire && `RA ${r.visit.log.upperWire}`, r.visit.log.lowerWire && `RB ${r.visit.log.lowerWire}`, r.visit.log.elastics].filter(Boolean).join(" · ") || "–"}</td>
                 </tr>
               ))}
             </tbody>
           </table>
         </div>
         {rows.length < 2 ? (
-          <p className="muted small">Add a progress visit (New visit, top right) to chart changes over time.</p>
+          <p className="muted small">Tambahkan kunjungan kontrol (Kunjungan baru, kanan atas) untuk melihat grafik perubahan dari waktu ke waktu.</p>
         ) : (
           <div className="row" style={{ alignItems: "flex-start", gap: 16 }}>
             {METRICS.map((m) => <Sparkline key={m.id} rows={rows} metric={m} />)}
@@ -200,27 +200,27 @@ export function ProgressTab({ onOpenVisit }: { onOpenVisit: (id: string) => void
       </section>
 
       <section className="panel stack">
-        <h2>Cephalometric superimposition</h2>
+        <h2>Superimposisi sefalometri</h2>
         <Superimposition visits={visits} />
       </section>
 
       <section className="panel stack">
-        <h2>Photo comparison</h2>
+        <h2>Perbandingan foto</h2>
         <div className="row">
           <label className="field">
-            <span>Image type</span>
+            <span>Jenis gambar</span>
             <select value={kind} onChange={(e) => setKind(e.target.value as ImageKind)}>
               {(Object.keys(IMAGE_KIND_LABEL) as ImageKind[]).map((k) => <option key={k} value={k}>{IMAGE_KIND_LABEL[k]}</option>)}
             </select>
           </label>
           <label className="field">
-            <span>Before</span>
+            <span>Sebelum</span>
             <select value={leftId} onChange={(e) => setLeftId(e.target.value)}>
               {visits.map((v) => <option key={v.id} value={v.id}>{v.label} · {v.date}</option>)}
             </select>
           </label>
           <label className="field">
-            <span>After</span>
+            <span>Sesudah</span>
             <select value={rightId} onChange={(e) => setRightId(e.target.value)}>
               {visits.map((v) => <option key={v.id} value={v.id}>{v.label} · {v.date}</option>)}
             </select>

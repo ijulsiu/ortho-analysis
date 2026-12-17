@@ -105,7 +105,7 @@ function boltonFor(widths: Widths, visit: Visit): BoltonResult {
     if (archScale(m)?.source !== "estimate") return false;
     return MOLAR_TO_MOLAR[a].some((t) => !(m.manualWidths[t] > 0) && m.points[t]?.m && m.points[t]?.d);
   });
-  if (estimated) return { overall: null, anterior: null, missing: [], blocked: "Needs a ruler or one caliper-measured tooth in each occlusal photo: estimated scales make the ratio meaningless." };
+  if (estimated) return { overall: null, anterior: null, missing: [], blocked: "Perlu penggaris atau satu gigi yang diukur kaliper pada tiap foto oklusal: skala estimasi membuat rasio ini tidak bermakna." };
   return bolton(widths);
 }
 

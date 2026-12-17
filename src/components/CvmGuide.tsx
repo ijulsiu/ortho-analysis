@@ -13,12 +13,12 @@ interface StageDef {
 
 /** Baccetti, Franchi and McNamara (2005) cervical vertebral maturation method. */
 const STAGES: StageDef[] = [
-  { stage: "CS1", concave: [false, false, false], c3: "trapezoid", c4: "trapezoid", criteria: "Lower borders of C2, C3 and C4 flat. C3 and C4 trapezoid.", timing: "Mandibular growth peak at least 2 years away." },
-  { stage: "CS2", concave: [true, false, false], c3: "trapezoid", c4: "trapezoid", criteria: "Concavity at the lower border of C2 only. C3 and C4 trapezoid.", timing: "Peak about 1 year away." },
-  { stage: "CS3", concave: [true, true, false], c3: "trapezoid", c4: "horizontal", criteria: "Concavities at C2 and C3. C3 and C4 trapezoid or horizontal rectangle.", timing: "Peak within the next year." },
-  { stage: "CS4", concave: [true, true, true], c3: "horizontal", c4: "horizontal", criteria: "Concavities at C2, C3 and C4. C3 and C4 horizontal rectangles.", timing: "Peak passed 1 to 2 years ago." },
-  { stage: "CS5", concave: [true, true, true], c3: "square", c4: "horizontal", criteria: "Concavities at C2 to C4. At least one of C3 or C4 square.", timing: "Peak ended at least 1 year ago." },
-  { stage: "CS6", concave: [true, true, true], c3: "vertical", c4: "square", criteria: "Concavities at C2 to C4. At least one of C3 or C4 a vertical rectangle.", timing: "Peak ended at least 2 years ago." },
+  { stage: "CS1", concave: [false, false, false], c3: "trapezoid", c4: "trapezoid", criteria: "Tepi bawah C2, C3 dan C4 datar. C3 dan C4 trapesium.", timing: "Puncak pertumbuhan mandibula minimal 2 tahun lagi." },
+  { stage: "CS2", concave: [true, false, false], c3: "trapezoid", c4: "trapezoid", criteria: "Cekungan hanya pada tepi bawah C2. C3 dan C4 trapesium.", timing: "Puncak sekitar 1 tahun lagi." },
+  { stage: "CS3", concave: [true, true, false], c3: "trapezoid", c4: "horizontal", criteria: "Cekungan pada C2 dan C3. C3 dan C4 trapesium atau persegi panjang horizontal.", timing: "Puncak dalam satu tahun ke depan." },
+  { stage: "CS4", concave: [true, true, true], c3: "horizontal", c4: "horizontal", criteria: "Cekungan pada C2, C3 dan C4. C3 dan C4 persegi panjang horizontal.", timing: "Puncak sudah lewat 1 sampai 2 tahun lalu." },
+  { stage: "CS5", concave: [true, true, true], c3: "square", c4: "horizontal", criteria: "Cekungan pada C2 sampai C4. Minimal satu dari C3 atau C4 bujur sangkar.", timing: "Puncak berakhir minimal 1 tahun lalu." },
+  { stage: "CS6", concave: [true, true, true], c3: "vertical", c4: "square", criteria: "Cekungan pada C2 sampai C4. Minimal satu dari C3 atau C4 persegi panjang vertikal.", timing: "Puncak berakhir minimal 2 tahun lalu." },
 ];
 
 const SIZE: Record<Shape, [number, number]> = {
@@ -62,8 +62,8 @@ function Drawing({ d }: { d: StageDef }) {
 export function CvmGuide({ value, onPick }: { value?: CVMStage; onPick: (s: CVMStage) => void }) {
   return (
     <details>
-      <summary className="small">Stage guide (Baccetti 2005)</summary>
-      <p className="small muted">Face points to the right. Compare the lower borders of C2 to C4 and the shape of the C3 and C4 bodies. Click a stage to select it.</p>
+      <summary className="small">Panduan tahap (Baccetti 2005)</summary>
+      <p className="small muted">Wajah menghadap ke kanan. Bandingkan tepi bawah C2 sampai C4 dan bentuk korpus C3 dan C4. Klik satu tahap untuk memilihnya.</p>
       <div className="cvm-grid">
         {STAGES.map((d) => (
           <button key={d.stage} type="button" className="cvm-card" aria-pressed={value === d.stage} onClick={() => onPick(d.stage)}>

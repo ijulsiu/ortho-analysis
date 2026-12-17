@@ -18,7 +18,7 @@ const sign = (n: number) => `${n > 0 ? "+" : ""}${n.toFixed(1)}`;
 
 /** Space from the arch measurements, without the ceph-based incisor correction the simulation replaces. */
 function baseSpace(s: ArchSpace): number | null {
-  const items = s.items.filter((i) => !/incisor position/i.test(i.label));
+  const items = s.items.filter((i) => !/posisi insisif/i.test(i.label));
   return items.length ? items.reduce((t, i) => t + i.mm, 0) : null;
 }
 
@@ -27,7 +27,7 @@ function Slider({ label, value, onChange, min, max }: { label: string; value: nu
     <label className="field">
       <span>{label}</span>
       <div className="row" style={{ flexWrap: "nowrap" }}>
-        <input type="range" min={min} max={max} step={0.5} value={value} onChange={(e) => onChange(+e.target.value)} style={{ flex: 1 }} aria-label={`${label} slider`} />
+        <input type="range" min={min} max={max} step={0.5} value={value} onChange={(e) => onChange(+e.target.value)} style={{ flex: 1 }} aria-label={`${label} geser`} />
         <input type="number" min={min} max={max} step={0.5} value={value} onChange={(e) => onChange(+e.target.value)} style={{ width: 70 }} aria-label={label} />
       </div>
     </label>
@@ -37,15 +37,15 @@ function Slider({ label, value, onChange, min, max }: { label: string; value: nu
 function ModeSelect({ value, onChange, label }: { value: MoveMode; onChange: (m: MoveMode) => void; label: string }) {
   return (
     <select aria-label={label} value={value} onChange={(e) => onChange(e.target.value as MoveMode)}>
-      <option value="tip">Controlled tipping (apex stays)</option>
-      <option value="bodily">Bodily (root moves too)</option>
+      <option value="tip">Controlled tipping (apeks tetap)</option>
+      <option value="bodily">Bodily (akar ikut bergerak)</option>
     </select>
   );
 }
 
 function statusTag(r: MeasureResult | undefined) {
   if (!r?.severity) return null;
-  return r.severity === "normal" ? <span className="tag ok">normal</span> : <span className={`tag ${r.severity}`}>{r.direction} {r.severity === "mild" ? "1–2 SD" : "> 2 SD"}</span>;
+  return r.severity === "normal" ? <span className="tag ok">normal</span> : <span className={`tag ${r.severity}`}>{r.direction === "high" ? "tinggi" : "rendah"} {r.severity === "mild" ? "1–2 SD" : "> 2 SD"}</span>;
 }
 
 export function SimulationTab() {
@@ -69,15 +69,15 @@ export function SimulationTab() {
 
   if (!ready || !img || !scale) {
     const needs = [
-      !img && "a lateral cephalogram",
-      !scale && "calibration",
-      !(lm.UIT && lm.UIA && lm.LIT && lm.LIA) && "both incisor tips and apices (UIT, UIA, LIT, LIA)",
-      !((lm.Po && lm.Or) || (lm.S && lm.N)) && "Frankfort (Po, Or) or SN (S, N)",
+      !img && "sefalogram lateral",
+      !scale && "kalibrasi",
+      !(lm.UIT && lm.UIA && lm.LIT && lm.LIA) && "ujung dan apeks kedua insisif (UIT, UIA, LIT, LIA)",
+      !((lm.Po && lm.Or) || (lm.S && lm.N)) && "Frankfort (Po, Or) atau SN (S, N)",
     ].filter(Boolean);
     return (
       <div className="panel empty-state">
-        <h2>Treatment simulation needs a traced cephalogram</h2>
-        <p>Missing: {needs.join(", ")}. Complete these on the Cephalometric tab.</p>
+        <h2>Simulasi perawatan memerlukan sefalogram yang sudah ditrace</h2>
+        <p>Belum ada: {needs.join(", ")}. Lengkapi di tab Sefalometri.</p>
       </div>
     );
   }
@@ -127,64 +127,64 @@ export function SimulationTab() {
           { pts: profile(lm), color: grey },
           { pts: profile(predicted), color: "#5ec8d1" },
         ]}
-        hint="Grey: now. Teal: predicted after the planned incisor movement."
+        hint="Abu-abu: sekarang. Biru kehijauan: prediksi setelah pergerakan insisif yang direncanakan."
       />
       <div className="side">
         <section className="panel stack">
-          <h3>Planned movement</h3>
-          <p className="small muted">Incisal edge movement along Frankfort horizontal. Negative values retract.</p>
-          <Slider label="Upper incisor (mm)" value={sim.u1} min={-10} max={6} onChange={(u1) => set({ u1 })} />
-          <ModeSelect label="Upper incisor movement type" value={sim.u1Mode} onChange={(u1Mode) => set({ u1Mode })} />
-          <Slider label="Lower incisor (mm)" value={sim.l1} min={-8} max={6} onChange={(l1) => set({ l1 })} />
-          <ModeSelect label="Lower incisor movement type" value={sim.l1Mode} onChange={(l1Mode) => set({ l1Mode })} />
+          <h3>Rencana pergerakan</h3>
+          <p className="small muted">Pergerakan tepi insisal sepanjang Frankfort horizontal. Nilai negatif berarti retraksi.</p>
+          <Slider label="Insisif atas (mm)" value={sim.u1} min={-10} max={6} onChange={(u1) => set({ u1 })} />
+          <ModeSelect label="Jenis pergerakan insisif atas" value={sim.u1Mode} onChange={(u1Mode) => set({ u1Mode })} />
+          <Slider label="Insisif bawah (mm)" value={sim.l1} min={-8} max={6} onChange={(l1) => set({ l1 })} />
+          <ModeSelect label="Jenis pergerakan insisif bawah" value={sim.l1Mode} onChange={(l1Mode) => set({ l1Mode })} />
           <label className="field">
-            <span>Extraction pattern</span>
+            <span>Pola ekstraksi</span>
             <select value={sim.option ?? ""} onChange={(e) => set({ option: e.target.value || undefined })}>
-              <option value="">No extraction</option>
+              <option value="">Tanpa ekstraksi</option>
               {dx.options.map((o) => (
                 <option key={o.label} value={o.label}>{o.label} ({o.teeth.join(", ")})</option>
               ))}
             </select>
           </label>
-          {dx.options.length === 0 && <p className="small muted">No extraction pattern is suggested for this case, so only non-extraction can be simulated.</p>}
+          {dx.options.length === 0 && <p className="small muted">Tidak ada pola ekstraksi yang disarankan untuk kasus ini, jadi hanya non-ekstraksi yang bisa disimulasikan.</p>}
           <details>
-            <summary className="small">Soft tissue response</summary>
+            <summary className="small">Respons jaringan lunak</summary>
             <div className="row">
               <label className="field">
-                <span>Upper lip per mm U1</span>
+                <span>Bibir atas per mm U1</span>
                 <input type="number" min={0} max={1.2} step={0.05} value={sim.upperLipRatio} onChange={(e) => set({ upperLipRatio: +e.target.value })} />
               </label>
               <label className="field">
-                <span>Lower lip per mm L1</span>
+                <span>Bibir bawah per mm L1</span>
                 <input type="number" min={0} max={1.2} step={0.05} value={sim.lowerLipRatio} onChange={(e) => set({ lowerLipRatio: +e.target.value })} />
               </label>
             </div>
-            <p className="small muted">Reported lip responses vary widely between patients (roughly 0.4 to 0.8 of incisor retraction) and depend on lip thickness and tone.</p>
+            <p className="small muted">Respons bibir yang dilaporkan sangat bervariasi antar pasien (sekitar 0,4 sampai 0,8 dari retraksi insisif) dan bergantung pada ketebalan dan tonus bibir.</p>
           </details>
-          <button type="button" onClick={() => updateVisit((v) => void (v.sim = undefined))}>Reset</button>
+          <button type="button" onClick={() => updateVisit((v) => void (v.sim = undefined))}>Atur ulang</button>
         </section>
 
         <section className="panel stack">
-          <h3>Space check</h3>
+          <h3>Cek ruang</h3>
           <table>
             <thead>
-              <tr><th>mm</th><th className="r">Upper</th><th className="r">Lower</th></tr>
+              <tr><th>mm</th><th className="r">RA</th><th className="r">RB</th></tr>
             </thead>
             <tbody>
               <tr>
-                <td>Crowding and Spee</td>
-                {archRows.map((r) => <td key={r.arch} className="r num">{r.base != null ? sign(r.base) : <span className="muted small">not measured</span>}</td>)}
+                <td>Berjejal dan Spee</td>
+                {archRows.map((r) => <td key={r.arch} className="r num">{r.base != null ? sign(r.base) : <span className="muted small">belum diukur</span>}</td>)}
               </tr>
               <tr>
-                <td>Incisor movement</td>
+                <td>Pergerakan insisif</td>
                 {archRows.map((r) => <td key={r.arch} className="r num">{sign(r.incisor)}</td>)}
               </tr>
               <tr>
-                <td>Extraction space</td>
+                <td>Ruang ekstraksi</td>
                 {archRows.map((r) => <td key={r.arch} className="r num">{r.ext ? `+${r.ext.toFixed(1)}${r.assumed ? "*" : ""}` : "0.0"}</td>)}
               </tr>
               <tr>
-                <td><b>Left over</b></td>
+                <td><b>Sisa</b></td>
                 {archRows.map((r) => (
                   <td key={r.arch} className={`r num ${r.net < -0.5 ? "error" : ""}`}><b>{sign(r.net)}{r.base == null ? "†" : ""}</b></td>
                 ))}
@@ -192,32 +192,32 @@ export function SimulationTab() {
             </tbody>
           </table>
           {archRows.some((r) => r.base == null) && (
-            <p className="small muted">† Crowding not measured for this arch, so the result counts only incisor movement and extraction space. Trace the arch on the Tooth size tab.</p>
+            <p className="small muted">† Berjejal belum diukur untuk rahang ini, jadi hasilnya hanya menghitung pergerakan insisif dan ruang ekstraksi. Trace lengkung di tab Ukuran gigi & ruang.</p>
           )}
-          {archRows.some((r) => r.assumed) && <p className="small muted">* Tooth widths not measured; assumed {ASSUMED_PREMOLAR} mm per premolar.</p>}
+          {archRows.some((r) => r.assumed) && <p className="small muted">* Lebar gigi belum diukur; diasumsikan {ASSUMED_PREMOLAR} mm per premolar.</p>}
           {archRows.map((r) =>
             (
               <p key={r.arch} className="small">
-                <b>{r.arch === "upper" ? "Upper" : "Lower"}:</b>{" "}
+                <b>{r.arch === "upper" ? "Rahang atas" : "Rahang bawah"}:</b>{" "}
                 {r.net < -0.5
-                  ? `${(-r.net).toFixed(1)} mm short. Retract less, add IPR or expansion, or extract.`
+                  ? `Kurang ${(-r.net).toFixed(1)} mm. Kurangi retraksi, tambah IPR atau ekspansi, atau lakukan ekstraksi.`
                   : r.net > 0.5
-                    ? `${r.net.toFixed(1)} mm left to close by moving the posterior teeth forward${r.ext ? `; that is ${((r.net / r.ext) * 100).toFixed(0)}% of the extraction space, so anchorage need is ${r.net / r.ext > 0.5 ? "minimal" : r.net / r.ext > 0.25 ? "moderate" : "maximum"}` : ""}.`
-                    : "Balanced."}
+                    ? `Sisa ${r.net.toFixed(1)} mm ditutup dengan memajukan gigi posterior${r.ext ? `; itu ${((r.net / r.ext) * 100).toFixed(0)}% dari ruang ekstraksi, jadi kebutuhan penjangkaran ${r.net / r.ext > 0.5 ? "minimal" : r.net / r.ext > 0.25 ? "sedang" : "maksimal"}` : ""}.`
+                    : "Seimbang."}
               </p>
             ),
           )}
-          <p className="small muted">Each 1 mm of incisal edge movement changes arch length by about 2 mm. Retraction uses space; proclination gains it.</p>
+          <p className="small muted">Tiap 1 mm pergerakan tepi insisal mengubah panjang lengkung sekitar 2 mm. Retraksi memakai ruang; proklinasi menambah ruang.</p>
           {ojAfter != null && (
-            <p className="small">Overjet {oj!.toFixed(1)} mm now, about <b>{ojAfter.toFixed(1)} mm</b> after this plan.</p>
+            <p className="small">Overjet sekarang {oj!.toFixed(1)} mm, sekitar <b>{ojAfter.toFixed(1)} mm</b> setelah rencana ini.</p>
           )}
         </section>
 
         <section className="panel">
-          <h3>Predicted values</h3>
+          <h3>Nilai prediksi</h3>
           <table>
             <thead>
-              <tr><th>Measure</th><th className="r">Now</th><th className="r">After</th><th>Status after</th></tr>
+              <tr><th>Ukuran</th><th className="r">Sekarang</th><th className="r">Sesudah</th><th>Status sesudah</th></tr>
             </thead>
             <tbody>
               {SHOWN.map((id) => {
@@ -227,7 +227,7 @@ export function SimulationTab() {
                 const changed = Math.abs(a.value - b.value) >= 0.05;
                 return (
                   <tr key={id}>
-                    <td>{b.def.label}{b.norm && <div className="small muted">norm {b.norm.mean} ± {b.norm.sd}</div>}</td>
+                    <td>{b.def.label}{b.norm && <div className="small muted">norma {b.norm.mean} ± {b.norm.sd}</div>}</td>
                     <td className="r num">{b.value.toFixed(1)}{b.def.unit}</td>
                     <td className="r num">{changed ? <b>{a.value.toFixed(1)}{a.def.unit}</b> : <span className="muted">{a.value.toFixed(1)}{a.def.unit}</span>}</td>
                     <td>{statusTag(a)}</td>
@@ -236,7 +236,7 @@ export function SimulationTab() {
               })}
             </tbody>
           </table>
-          <p className="small muted">A prediction from incisor position alone. Growth, vertical changes, mandibular rotation and individual soft tissue response are not modelled.</p>
+          <p className="small muted">Prediksi hanya dari posisi insisif. Pertumbuhan, perubahan vertikal, rotasi mandibula dan respons jaringan lunak individual tidak dimodelkan.</p>
         </section>
       </div>
     </div>

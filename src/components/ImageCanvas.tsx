@@ -203,7 +203,7 @@ export function ImageCanvas({
         onKeyDown={onKeyDown}
         tabIndex={0}
         role="application"
-        aria-label="Image viewer. Click to place a point, drag to pan, scroll or plus and minus keys to zoom, 0 to fit, arrow keys move the selected point."
+        aria-label="Penampil gambar. Klik untuk menempatkan titik, seret untuk menggeser, scroll atau tombol plus dan minus untuk zoom, 0 untuk pas layar, tombol panah menggeser titik terpilih."
         style={{ cursor: onPick ? "crosshair" : "grab" }}
       >
         {url && (
@@ -272,22 +272,22 @@ export function ImageCanvas({
         })}
       </svg>
       <div className="toolbar">
-        <button type="button" onClick={() => zoomAt(1 / 1.25, vb.x + vb.w / 2, vb.y + vb.h / 2)} aria-label="Zoom in">+</button>
-        <button type="button" onClick={() => zoomAt(1.25, vb.x + vb.w / 2, vb.y + vb.h / 2)} aria-label="Zoom out">−</button>
-        <button type="button" onClick={fit}>Fit</button>
+        <button type="button" onClick={() => zoomAt(1 / 1.25, vb.x + vb.w / 2, vb.y + vb.h / 2)} aria-label="Perbesar">+</button>
+        <button type="button" onClick={() => zoomAt(1.25, vb.x + vb.w / 2, vb.y + vb.h / 2)} aria-label="Perkecil">−</button>
+        <button type="button" onClick={fit}>Pas layar</button>
         <label>
-          Brightness
+          Kecerahan
           <input type="range" min={40} max={200} value={brightness} onChange={(e) => setBrightness(+e.target.value)} />
         </label>
         <label>
-          Contrast
+          Kontras
           <input type="range" min={40} max={250} value={contrast} onChange={(e) => setContrast(+e.target.value)} />
         </label>
         <label>
-          <input type="checkbox" checked={invert} onChange={(e) => setInvert(e.target.checked)} /> Invert
+          <input type="checkbox" checked={invert} onChange={(e) => setInvert(e.target.checked)} /> Negatif
         </label>
         <label>
-          <input type="checkbox" checked={labels} onChange={(e) => setLabels(e.target.checked)} /> Labels
+          <input type="checkbox" checked={labels} onChange={(e) => setLabels(e.target.checked)} /> Label
         </label>
         {toolbar}
       </div>

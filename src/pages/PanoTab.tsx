@@ -2,7 +2,7 @@ import { ImageCanvas } from "../components/ImageCanvas";
 import { useStore, useTask } from "../hooks";
 import { aiErrorMessage, aiPanoReview } from "../lib/ai";
 import { getImage } from "../lib/storage";
-import { ARCH_ORDER, TOOTH_STATUSES, type ToothStatus, toothName } from "../lib/teeth";
+import { ARCH_ORDER, TOOTH_STATUSES, TOOTH_STATUS_LABEL, type ToothStatus, toothName } from "../lib/teeth";
 
 export function PanoTab() {
   const { visit, updateVisit, apiKey, settings } = useStore();
@@ -14,11 +14,11 @@ export function PanoTab() {
   const run = () =>
     ai.run(async () => {
       const blob = await getImage(img.id);
-      if (!blob) throw new Error("Image not found in local storage.");
+      if (!blob) throw new Error("Gambar tidak ditemukan di penyimpanan lokal.");
       const res = await aiPanoReview(apiKey, settings.model, blob);
       updateVisit((v) => {
         v.pano.teeth = { ...v.pano.teeth, ...res.teeth };
-        v.pano.findings = [v.pano.findings, `AI review: ${res.findings}`].filter(Boolean).join("\n\n");
+        v.pano.findings = [v.pano.findings, `Telaah AI: ${res.findings}`].filter(Boolean).join("\n\n");
       });
     }, aiErrorMessage);
 
@@ -40,7 +40,7 @@ export function PanoTab() {
             }
           >
             {TOOTH_STATUSES.map((s) => (
-              <option key={s} value={s}>{s}</option>
+              <option key={s} value={s}>{TOOTH_STATUS_LABEL[s]}</option>
             ))}
           </select>
         </div>
@@ -53,22 +53,22 @@ export function PanoTab() {
       {img ? (
         <ImageCanvas imageId={img.id} width={img.width} height={img.height} viewerHeight="55vh" />
       ) : (
-        <div className="panel empty-state">No panoramic for this visit. Upload one on the Records tab.</div>
+        <div className="panel empty-state">Belum ada panoramik untuk kunjungan ini. Unggah di tab Data & foto.</div>
       )}
       <section className="panel stack">
         <div className="row" style={{ justifyContent: "space-between" }}>
-          <h2>Dental chart</h2>
+          <h2>Odontogram</h2>
           <button type="button" className="ai" disabled={!img || ai.busy || !apiKey} onClick={run}>
-            {ai.busy ? "Reading panoramic…" : "AI read panoramic"}
+            {ai.busy ? "Membaca panoramik…" : "AI baca panoramik"}
           </button>
         </div>
         {ai.error && <p className="error" role="alert">{ai.error}</p>}
-        <p className="small muted">Patient's right on the left, as on the panoramic. Mark compromised teeth: the extraction suggestion prefers them over healthy premolars.</p>
+        <p className="small muted">Sisi kanan pasien ada di kiri, seperti pada panoramik. Tandai gigi yang bermasalah: saran ekstraksi memilih gigi tersebut dibanding premolar yang sehat.</p>
         {row(ARCH_ORDER.upper)}
         {row(ARCH_ORDER.lower)}
         <label className="field">
-          <span>Radiographic findings</span>
-          <textarea value={visit.pano.findings} onChange={(e) => updateVisit((v) => void (v.pano.findings = e.target.value))} placeholder="Third molars, root form and length, resorption, bone level, condyles, pathology" />
+          <span>Temuan radiografis</span>
+          <textarea value={visit.pano.findings} onChange={(e) => updateVisit((v) => void (v.pano.findings = e.target.value))} placeholder="Molar ketiga, bentuk dan panjang akar, resorpsi, tinggi tulang, kondilus, patologi" />
         </label>
       </section>
     </div>

@@ -1,7 +1,7 @@
 import type { Analysis } from "./derive";
 import type { ArchSpace } from "./space";
 import { type Arch, toothName } from "./teeth";
-import type { CVMStage, Clinical, MolarClass, Pano, Patient, Visit } from "./types";
+import { CLINICAL_VALUE_LABEL, MOLAR_CLASS_LABEL, type CVMStage, type Clinical, type MolarClass, type Pano, type Patient, type Visit } from "./types";
 
 export type Level = "info" | "minor" | "major";
 
@@ -43,6 +43,26 @@ export interface Diagnosis {
 
 const fmt = (n: number, d = 1) => (n > 0 ? "+" : "") + n.toFixed(d);
 
+export const VERTICAL_LABEL: Record<NonNullable<Diagnosis["verticalPattern"]>, string> = {
+  normodivergent: "normodivergen",
+  hyperdivergent: "hiperdivergen",
+  hypodivergent: "hipodivergen",
+};
+
+const SIDE = (r: boolean) => (r ? "kanan" : "kiri");
+const CROWD: Record<string, string> = { mild: "berjejal ringan", moderate: "berjejal sedang", severe: "berjejal berat" };
+const TOOTH_STATUS_ID: Record<string, string> = {
+  missing: "Hilang",
+  unerupted: "Belum erupsi",
+  impacted: "Impaksi",
+  extracted: "Sudah dicabut",
+  "retained deciduous": "Persistensi gigi susu",
+  carious: "Karies",
+  restored: "Tumpatan",
+  "root-treated": "Perawatan saluran akar",
+  crowned: "Mahkota",
+};
+
 function val(a: Analysis, id: string): number | null {
   return a.cephValues[id] ?? null;
 }
@@ -57,6 +77,8 @@ function molarFamily(m?: MolarClass): "I" | "II" | "III" | null {
   return m.startsWith("II-") ? "II" : "III";
 }
 
+export const ANGLE_I = "Maloklusi Angle Kelas I";
+
 export function angleClassification(c: Clinical, a: Analysis): string | null {
   const r = molarFamily(c.molarRight);
   const l = molarFamily(c.molarLeft);
@@ -64,31 +86,31 @@ export function angleClassification(c: Clinical, a: Analysis): string | null {
   const u1sn = val(a, "U1-SN");
   const div = (): string => {
     const retro = (u1sn != null && u1sn < 95) || (c.overjet != null && c.overjet < 3 && (c.overbite ?? 0) > 4);
-    return retro ? "division 2" : "division 1";
+    return retro ? "divisi 2" : "divisi 1";
   };
   if (r === l) {
-    if (r === "I") return "Angle Class I";
-    if (r === "II") return `Angle Class II ${div()}`;
-    return "Angle Class III";
+    if (r === "I") return ANGLE_I;
+    if (r === "II") return `Maloklusi Angle Kelas II ${div()}`;
+    return "Maloklusi Angle Kelas III";
   }
   const abnormal = r !== "I" ? r : l;
-  const side = r !== "I" ? "right" : "left";
-  if (r !== "I" && l !== "I") return `Angle Class II/III mixed (right ${r}, left ${l})`;
-  return abnormal === "II" ? `Angle Class II ${div()}, subdivision ${side}` : `Angle Class III, subdivision ${side}`;
+  const side = SIDE(r !== "I");
+  if (r !== "I" && l !== "I") return `Maloklusi Angle Kelas II/III campuran (kanan ${r}, kiri ${l})`;
+  return abnormal === "II" ? `Maloklusi Angle Kelas II ${div()}, subdivisi ${side}` : `Maloklusi Angle Kelas III, subdivisi ${side}`;
 }
 
 function growthStatus(cvm: CVMStage | undefined, age: number | null, sex: Patient["sex"]): { text: string; growing: boolean | null } {
   if (cvm) {
-    if (cvm === "CS1" || cvm === "CS2") return { text: `${cvm}: pubertal peak still ahead (about 1–2 years).`, growing: true };
-    if (cvm === "CS3" || cvm === "CS4") return { text: `${cvm}: at or just past the pubertal growth peak.`, growing: true };
-    return { text: `${cvm}: pubertal growth spurt completed; little mandibular growth remains.`, growing: false };
+    if (cvm === "CS1" || cvm === "CS2") return { text: `${cvm}: puncak pubertas masih akan datang (sekitar 1–2 tahun).`, growing: true };
+    if (cvm === "CS3" || cvm === "CS4") return { text: `${cvm}: pada atau baru melewati puncak pertumbuhan pubertas.`, growing: true };
+    return { text: `${cvm}: percepatan pertumbuhan pubertas sudah selesai; sisa pertumbuhan mandibula sedikit.`, growing: false };
   }
-  if (age == null) return { text: "Growth status unknown: add age or CVM stage.", growing: null };
+  if (age == null) return { text: "Status pertumbuhan belum diketahui: isi usia atau tahap CVM.", growing: null };
   const done = sex === "female" ? age >= 15 : age >= 17;
   const peak = sex === "female" ? age >= 10 && age < 13 : age >= 12 && age < 15;
-  if (done) return { text: `Age ${age.toFixed(1)}: growth largely complete for a ${sex}. Confirm with CVM stage.`, growing: false };
-  if (peak) return { text: `Age ${age.toFixed(1)}: likely near the pubertal growth peak. Confirm with CVM stage.`, growing: true };
-  return { text: `Age ${age.toFixed(1)}: growth remaining. Confirm with CVM stage.`, growing: true };
+  if (done) return { text: `Usia ${age.toFixed(1)} tahun: pertumbuhan hampir selesai untuk ${sex === "female" ? "perempuan" : "laki-laki"}. Konfirmasi dengan tahap CVM.`, growing: false };
+  if (peak) return { text: `Usia ${age.toFixed(1)} tahun: kemungkinan dekat puncak pertumbuhan pubertas. Konfirmasi dengan tahap CVM.`, growing: true };
+  return { text: `Usia ${age.toFixed(1)} tahun: masih ada sisa pertumbuhan. Konfirmasi dengan tahap CVM.`, growing: true };
 }
 
 function skeletalSagittal(a: Analysis, sex: Patient["sex"]): { cls: "I" | "II" | "III" | null; text: string; severe: boolean; findings: Finding[] } {
@@ -104,7 +126,7 @@ function skeletalSagittal(a: Analysis, sex: Patient["sex"]): { cls: "I" | "II" |
   const fromWits = wits == null ? null : wits > witsHigh ? "II" : wits < witsLow ? "III" : "I";
   let cls: "I" | "II" | "III" | null = fromAnb ?? fromWits;
   const parts: string[] = [];
-  if (anb != null) parts.push(`${corrected != null ? "Eastman-corrected ANB" : "ANB"} ${anb.toFixed(1)}°`);
+  if (anb != null) parts.push(`${corrected != null ? "ANB koreksi Eastman" : "ANB"} ${anb.toFixed(1)}°`);
   if (wits != null) parts.push(`Wits ${fmt(wits)} mm`);
   const snOff = snfh != null && (snfh < 4 || snfh > 10);
   if (fromAnb && fromWits && fromAnb !== fromWits) {
@@ -112,7 +134,7 @@ function skeletalSagittal(a: Analysis, sex: Patient["sex"]): { cls: "I" | "II" |
     findings.push({
       domain: "Skeletal",
       level: "minor",
-      text: `${corrected != null ? "Eastman-corrected ANB" : "ANB"} suggests Class ${fromAnb} but Wits suggests Class ${fromWits}.${snOff ? ` SN–FH is ${snfh!.toFixed(1)}°, so the SN-based ANB is less reliable; Wits used.` : " Check occlusal plane and N position; ANB used."}`,
+      text: `${corrected != null ? "ANB koreksi Eastman" : "ANB"} menunjukkan Kelas ${fromAnb} tetapi Wits menunjukkan Kelas ${fromWits}.${snOff ? ` SN–FH ${snfh!.toFixed(1)}°, sehingga ANB yang berbasis SN kurang dapat diandalkan; Wits dipakai.` : " Periksa bidang oklusal dan posisi N; ANB dipakai."}`,
     });
   }
   const severe = (anb != null && (anb > rule.high + 3 || anb < rule.low - 2)) || (wits != null && (wits > 6 || wits < -6));
@@ -121,15 +143,15 @@ function skeletalSagittal(a: Analysis, sex: Patient["sex"]): { cls: "I" | "II" |
     const sna = sev(a, "SNA");
     const snb = sev(a, "SNB");
     const bits: string[] = [];
-    if (sna?.direction) bits.push(sna.direction === "high" ? "maxillary protrusion" : "maxillary retrusion");
-    if (snb?.direction) bits.push(snb.direction === "high" ? "mandibular protrusion" : "mandibular retrusion");
+    if (sna?.direction) bits.push(sna.direction === "high" ? "protrusi maksila" : "retrusi maksila");
+    if (snb?.direction) bits.push(snb.direction === "high" ? "protrusi mandibula" : "retrusi mandibula");
     const aN = sev(a, "A-Nperp");
     const pN = sev(a, "Pog-Nperp");
-    if (!bits.length && aN?.direction) bits.push(aN.direction === "high" ? "maxillary protrusion (N-perp)" : "maxillary retrusion (N-perp)");
-    if (!bits.length && pN?.direction) bits.push(pN.direction === "high" ? "mandibular protrusion (N-perp)" : "mandibular retrusion (N-perp)");
-    origin = bits.length ? `, from ${bits.join(" and ")}` : ", from a combination of both jaws within individual norms";
+    if (!bits.length && aN?.direction) bits.push(aN.direction === "high" ? "protrusi maksila (N-perp)" : "retrusi maksila (N-perp)");
+    if (!bits.length && pN?.direction) bits.push(pN.direction === "high" ? "protrusi mandibula (N-perp)" : "retrusi mandibula (N-perp)");
+    origin = bits.length ? `, karena ${bits.join(" dan ")}` : ", karena kombinasi kedua rahang yang masing-masing dalam batas normal";
   }
-  const text = cls ? `Skeletal Class ${cls}${severe ? " (severe)" : ""}${origin}${parts.length ? ` (${parts.join(", ")})` : ""}.` : "Skeletal sagittal relation not assessed: trace A, B, N, S and the occlusal plane.";
+  const text = cls ? `Kelas ${cls} skeletal${severe ? " (berat)" : ""}${origin}${parts.length ? ` (${parts.join(", ")})` : ""}.` : "Relasi skeletal sagital belum dinilai: trace A, B, N, S dan bidang oklusal.";
   if (cls) findings.unshift({ domain: "Skeletal", level: cls === "I" ? "info" : severe ? "major" : "minor", text });
   return { cls, text, severe, findings };
 }
@@ -170,7 +192,7 @@ function verticalPattern(a: Analysis): { pattern: Diagnosis["verticalPattern"]; 
     finding: {
       domain: "Vertical",
       level: pattern === "normodivergent" ? "info" : "minor",
-      text: `${pattern[0].toUpperCase()}${pattern.slice(1)} growth pattern (${used.join(", ")}).`,
+      text: `Pola pertumbuhan ${VERTICAL_LABEL[pattern]} (${used.join(", ")}).`,
     },
   };
 }
@@ -183,52 +205,52 @@ function dentalFindings(a: Analysis, c: Clinical): Finding[] {
       out.push({
         domain: "Dental",
         level: r.severity === "marked" ? "major" : "minor",
-        text: `${label}: ${r.direction === "high" ? r.def.high : r.def.low} (${r.def.label} ${r.value.toFixed(1)}${r.def.unit}, norm ${r.norm!.mean}±${r.norm!.sd}).`,
+        text: `${label}: ${r.direction === "high" ? r.def.high : r.def.low} (${r.def.label} ${r.value.toFixed(1)}${r.def.unit}, norma ${r.norm!.mean}±${r.norm!.sd}).`,
       });
     }
   };
-  if (sev(a, "U1-SN")?.value != null) push("U1-SN", "Upper incisor");
-  else push("U1-NA-deg", "Upper incisor");
-  if (sev(a, "IMPA")?.value != null) push("IMPA", "Lower incisor");
-  else push("L1-NB-deg", "Lower incisor");
-  push("Interincisal", "Interincisal angle");
+  if (sev(a, "U1-SN")?.value != null) push("U1-SN", "Insisif atas");
+  else push("U1-NA-deg", "Insisif atas");
+  if (sev(a, "IMPA")?.value != null) push("IMPA", "Insisif bawah");
+  else push("L1-NB-deg", "Insisif bawah");
+  push("Interincisal", "Sudut interinsisal");
   const u1na = val(a, "U1-NA-mm");
   const l1nb = val(a, "L1-NB-mm");
   const ii = val(a, "Interincisal");
   if (u1na != null && l1nb != null && u1na > 6 && l1nb > 6 && (ii == null || ii < 125)) {
-    out.push({ domain: "Dental", level: "major", text: "Bimaxillary dentoalveolar protrusion: both incisors forward of their bases." });
+    out.push({ domain: "Dental", level: "major", text: "Protrusi dentoalveolar bimaksiler: kedua insisif lebih ke depan dari basisnya." });
   }
   if (c.overjet != null) {
-    if (c.overjet > 4) out.push({ domain: "Dental", level: c.overjet > 7 ? "major" : "minor", text: `Increased overjet ${c.overjet} mm (norm 2–3 mm).` });
-    else if (c.overjet < 0) out.push({ domain: "Dental", level: "major", text: `Reverse overjet ${c.overjet} mm (anterior crossbite).` });
-    else if (c.overjet < 1) out.push({ domain: "Dental", level: "minor", text: `Edge-to-edge incisors (overjet ${c.overjet} mm).` });
+    if (c.overjet > 4) out.push({ domain: "Dental", level: c.overjet > 7 ? "major" : "minor", text: `Overjet bertambah ${c.overjet} mm (normal 2–3 mm).` });
+    else if (c.overjet < 0) out.push({ domain: "Dental", level: "major", text: `Overjet terbalik ${c.overjet} mm (gigitan silang anterior).` });
+    else if (c.overjet < 1) out.push({ domain: "Dental", level: "minor", text: `Insisif edge-to-edge (overjet ${c.overjet} mm).` });
   }
   if (c.overbite != null) {
-    if (c.overbite > 4) out.push({ domain: "Dental", level: c.overbite > 6 ? "major" : "minor", text: `Deep bite ${c.overbite} mm (norm 2–3 mm).` });
-    else if (c.overbite < 0) out.push({ domain: "Dental", level: "major", text: `Anterior open bite ${Math.abs(c.overbite)} mm.` });
+    if (c.overbite > 4) out.push({ domain: "Dental", level: c.overbite > 6 ? "major" : "minor", text: `Gigitan dalam ${c.overbite} mm (normal 2–3 mm).` });
+    else if (c.overbite < 0) out.push({ domain: "Dental", level: "major", text: `Gigitan terbuka anterior ${Math.abs(c.overbite)} mm.` });
   }
   const canine = [c.canineRight, c.canineLeft];
   if (canine.every(Boolean)) {
-    out.push({ domain: "Dental", level: "info", text: `Canine relation: right ${c.canineRight}, left ${c.canineLeft}.` });
+    out.push({ domain: "Dental", level: "info", text: `Relasi kaninus: kanan ${MOLAR_CLASS_LABEL[c.canineRight!]}, kiri ${MOLAR_CLASS_LABEL[c.canineLeft!]}.` });
   }
-  if (c.upperMidline) out.push({ domain: "Dental", level: Math.abs(c.upperMidline) > 2 ? "minor" : "info", text: `Upper midline ${Math.abs(c.upperMidline)} mm to the ${c.upperMidline > 0 ? "right" : "left"} of the facial midline.` });
-  if (c.lowerMidline) out.push({ domain: "Dental", level: Math.abs(c.lowerMidline) > 2 ? "minor" : "info", text: `Lower midline ${Math.abs(c.lowerMidline)} mm to the ${c.lowerMidline > 0 ? "right" : "left"} of the upper midline.` });
+  if (c.upperMidline) out.push({ domain: "Dental", level: Math.abs(c.upperMidline) > 2 ? "minor" : "info", text: `Garis tengah atas bergeser ${Math.abs(c.upperMidline)} mm ke ${SIDE(c.upperMidline > 0)} dari garis tengah wajah.` });
+  if (c.lowerMidline) out.push({ domain: "Dental", level: Math.abs(c.lowerMidline) > 2 ? "minor" : "info", text: `Garis tengah bawah bergeser ${Math.abs(c.lowerMidline)} mm ke ${SIDE(c.lowerMidline > 0)} dari garis tengah atas.` });
   return out;
 }
 
 function transverseFindings(a: Analysis, c: Clinical): Finding[] {
   const out: Finding[] = [];
   if (c.posteriorCrossbiteRight || c.posteriorCrossbiteLeft) {
-    const side = c.posteriorCrossbiteRight && c.posteriorCrossbiteLeft ? "bilateral" : c.posteriorCrossbiteRight ? "right" : "left";
-    out.push({ domain: "Transverse", level: "major", text: `Posterior crossbite, ${side}${c.crossbiteTeeth ? ` (${c.crossbiteTeeth})` : ""}.` });
+    const side = c.posteriorCrossbiteRight && c.posteriorCrossbiteLeft ? "bilateral" : SIDE(!!c.posteriorCrossbiteRight);
+    out.push({ domain: "Transverse", level: "major", text: `Gigitan silang posterior, ${side}${c.crossbiteTeeth ? ` (${c.crossbiteTeeth})` : ""}.` });
   }
-  if (c.scissorBite) out.push({ domain: "Transverse", level: "major", text: "Scissor bite present." });
+  if (c.scissorBite) out.push({ domain: "Transverse", level: "major", text: "Terdapat scissor bite." });
   if (a.pont?.premolarDiff != null && a.pont.molarDiff != null) {
     const narrow = a.pont.premolarDiff < -3 && a.pont.molarDiff < -3;
     out.push({
       domain: "Transverse",
       level: narrow ? "minor" : "info",
-      text: `Pont's index: premolar width ${fmt(a.pont.premolarDiff)} mm, molar width ${fmt(a.pont.molarDiff)} mm from ideal${narrow ? " (narrow arch; expansion may contribute space)" : ""}. Pont's index is population-dependent; use as a guide only.`,
+      text: `Indeks Pont: lebar premolar ${fmt(a.pont.premolarDiff)} mm, lebar molar ${fmt(a.pont.molarDiff)} mm dari ideal${narrow ? " (lengkung sempit; ekspansi dapat menambah ruang)" : ""}. Indeks Pont bergantung pada populasi; pakai hanya sebagai panduan.`,
     });
   }
   return out;
@@ -251,9 +273,9 @@ function softTissueFindings(a: Analysis, c: Clinical): { findings: Finding[]; pr
       });
     }
   }
-  if (c.lipCompetence === "incompetent") out.push({ domain: "Soft tissue", level: "minor", text: "Lips incompetent at rest." });
-  if (c.smileLine === "high") out.push({ domain: "Soft tissue", level: "minor", text: "High smile line (gingival display)." });
-  if (c.profile) out.push({ domain: "Soft tissue", level: c.profile === "straight" ? "info" : "minor", text: `Clinical profile: ${c.profile}.` });
+  if (c.lipCompetence === "incompetent") out.push({ domain: "Soft tissue", level: "minor", text: "Bibir tidak kompeten saat istirahat." });
+  if (c.smileLine === "high") out.push({ domain: "Soft tissue", level: "minor", text: "Garis senyum tinggi (gingiva terlihat)." });
+  if (c.profile) out.push({ domain: "Soft tissue", level: c.profile === "straight" ? "info" : "minor", text: `Profil klinis: ${CLINICAL_VALUE_LABEL[c.profile] ?? c.profile}.` });
   return { findings: out, protrusive, retrusive };
 }
 
@@ -272,7 +294,7 @@ function radiographicFindings(p: Pano): { findings: Finding[]; compromised: numb
     if (t % 10 === 8 && (s === "impacted" || s === "unerupted")) thirds.push(t);
   }
   for (const [s, ts] of Object.entries(by)) {
-    out.push({ domain: "Radiographic", level: s === "impacted" || s === "missing" ? "minor" : "info", text: `${s[0].toUpperCase()}${s.slice(1)}: ${ts.sort((x, y) => x - y).join(", ")}.` });
+    out.push({ domain: "Radiographic", level: s === "impacted" || s === "missing" ? "minor" : "info", text: `${TOOTH_STATUS_ID[s] ?? s}: ${ts.sort((x, y) => x - y).join(", ")}.` });
   }
   if (p.findings.trim()) out.push({ domain: "Radiographic", level: "info", text: p.findings.trim() });
   return { findings: out, compromised, missing, thirds };
@@ -292,49 +314,49 @@ function archScore(
   const need = -s.total;
   if (need >= 10) {
     score += 3;
-    reasons.push(`severe space deficiency (${need.toFixed(1)} mm)`);
+    reasons.push(`kekurangan ruang berat (${need.toFixed(1)} mm)`);
   } else if (need >= 7) {
     score += 2;
-    reasons.push(`moderate-to-severe space deficiency (${need.toFixed(1)} mm)`);
+    reasons.push(`kekurangan ruang sedang sampai berat (${need.toFixed(1)} mm)`);
   } else if (need >= 4) {
     score += 1;
-    reasons.push(`moderate space deficiency (${need.toFixed(1)} mm)`);
+    reasons.push(`kekurangan ruang sedang (${need.toFixed(1)} mm)`);
   } else if (need > 0) {
-    reasons.push(`mild space deficiency (${need.toFixed(1)} mm), usually resolved without extraction`);
+    reasons.push(`kekurangan ruang ringan (${need.toFixed(1)} mm), biasanya teratasi tanpa ekstraksi`);
   } else {
     score -= 1;
-    reasons.push(`no space deficiency (${fmt(s.total)} mm)`);
+    reasons.push(`tidak ada kekurangan ruang (${fmt(s.total)} mm)`);
   }
   const incisor = arch === "upper" ? sev(a, "U1-NA-mm") ?? sev(a, "U1-SN") : sev(a, "IMPA") ?? sev(a, "L1-NB-mm");
   if (incisor?.direction === "high") {
     score += 1;
-    reasons.push(`${arch} incisors proclined/protrusive`);
+    reasons.push(`insisif ${arch === "upper" ? "atas" : "bawah"} proklinasi/protrusif`);
   } else if (incisor?.direction === "low") {
     score -= 1;
-    reasons.push(`${arch} incisors retroclined: room to procline`);
+    reasons.push(`insisif ${arch === "upper" ? "atas" : "bawah"} retroklinasi: masih bisa diproklinasikan`);
   }
   if (soft.protrusive) {
     score += 1;
-    reasons.push("protrusive lips relative to the E-line");
+    reasons.push("bibir protrusif terhadap E-line");
   }
   if (soft.retrusive) {
     score -= 1;
-    reasons.push("retrusive lips or obtuse nasolabial angle: avoid flattening the profile");
+    reasons.push("bibir retrusif atau sudut nasolabial tumpul: hindari profil menjadi datar");
   }
   if (vertical === "hyperdivergent") {
     score += 1;
-    reasons.push("hyperdivergent pattern tolerates extraction mechanics");
+    reasons.push("pola hiperdivergen menoleransi mekanika ekstraksi");
   } else if (vertical === "hypodivergent") {
     score -= 1;
-    reasons.push("hypodivergent pattern, extraction can deepen the bite");
+    reasons.push("pola hipodivergen, ekstraksi dapat memperdalam gigitan");
   }
   if (c.overbite != null && c.overbite > 5) {
     score -= 1;
-    reasons.push("deep bite");
+    reasons.push("gigitan dalam");
   }
   if (c.overbite != null && c.overbite < 0) {
     score += 1;
-    reasons.push("open bite tendency favours incisor retraction");
+    reasons.push("kecenderungan gigitan terbuka menguntungkan retraksi insisif");
   }
   return { score, reasons };
 }
@@ -355,10 +377,10 @@ function anchorage(need: number | null, gain: number | null): string {
   if (need == null || gain == null || gain <= 0) return "";
   const leftover = gain - Math.max(0, need);
   const frac = leftover / gain;
-  if (leftover < -0.5) return `Extraction space (${gain.toFixed(1)} mm) does not cover the deficiency (${need.toFixed(1)} mm). Add IPR or expansion.`;
-  if (frac > 0.66) return `Maximum anchorage: ${leftover.toFixed(1)} mm left after alignment must close by incisor retraction (consider TADs).`;
-  if (frac > 0.33) return `Moderate anchorage: ${leftover.toFixed(1)} mm left after alignment.`;
-  return `Minimum anchorage: most of the space is used for alignment; ${leftover.toFixed(1)} mm left to close by protraction of posterior teeth.`;
+  if (leftover < -0.5) return `Ruang ekstraksi (${gain.toFixed(1)} mm) tidak menutup kekurangan ruang (${need.toFixed(1)} mm). Tambahkan IPR atau ekspansi.`;
+  if (frac > 0.66) return `Penjangkaran maksimal: sisa ${leftover.toFixed(1)} mm setelah alignment harus ditutup dengan retraksi insisif (pertimbangkan TAD).`;
+  if (frac > 0.33) return `Penjangkaran sedang: sisa ${leftover.toFixed(1)} mm setelah alignment.`;
+  return `Penjangkaran minimal: sebagian besar ruang terpakai untuk alignment; sisa ${leftover.toFixed(1)} mm ditutup dengan protraksi gigi posterior.`;
 }
 
 /** Prefer a compromised tooth in the same region over a healthy premolar. */
@@ -367,11 +389,11 @@ function substitute(teeth: number[], compromised: number[], missing: number[]): 
   const out = teeth.map((t) => {
     const q = Math.floor(t / 10);
     if (missing.some((m) => Math.floor(m / 10) === q && [4, 5].includes(m % 10))) {
-      notes.push(`Quadrant ${q} already lacks a premolar (${missing.filter((m) => Math.floor(m / 10) === q).join(", ")}): no further extraction there.`);
+      notes.push(`Kuadran ${q} sudah kehilangan premolar (${missing.filter((m) => Math.floor(m / 10) === q).join(", ")}): tidak perlu ekstraksi lagi di kuadran itu.`);
       return null;
     }
     const alt = compromised.find((c) => Math.floor(c / 10) === q && [4, 5, 6].includes(c % 10) && c !== t);
-    if (alt) notes.push(`${toothName(alt)} (${alt}) is compromised; consider extracting it instead of ${t}.`);
+    if (alt) notes.push(`${toothName(alt)} (${alt}) bermasalah; pertimbangkan mencabut gigi ini sebagai ganti ${t}.`);
     return t;
   });
   return { teeth: out.filter((t): t is number => t != null), notes };
@@ -381,15 +403,15 @@ export function diagnose(patient: Patient, visit: Visit, a: Analysis): Diagnosis
   const c = visit.clinical;
   const dataGaps: string[] = [];
   const cephCount = Object.keys(visit.ceph.landmarks).length;
-  if (cephCount < 10) dataGaps.push("Cephalometric tracing incomplete.");
-  if (!a.cephCalibrated && cephCount > 0) dataGaps.push("Cephalogram not calibrated: millimetre measurements (Wits, U1–NA mm, E-line, McNamara) are missing.");
-  if (visit.ceph.aiUnreviewed.length) dataGaps.push(`${visit.ceph.aiUnreviewed.length} AI-placed landmarks are not yet reviewed.`);
-  if (a.upper.required == null) dataGaps.push(`Upper tooth widths missing: ${a.upper.missingTeeth.join(", ")}.`);
-  if (a.lower.required == null) dataGaps.push(`Lower tooth widths missing: ${a.lower.missingTeeth.join(", ")}.`);
-  if (a.upper.available == null) dataGaps.push("Upper arch perimeter not measured.");
-  if (a.lower.available == null) dataGaps.push("Lower arch perimeter not measured.");
-  if (!c.molarRight || !c.molarLeft) dataGaps.push("Molar relationship not recorded.");
-  if (c.overjet == null || c.overbite == null) dataGaps.push("Overjet or overbite not recorded.");
+  if (cephCount < 10) dataGaps.push("Tracing sefalometri belum lengkap.");
+  if (!a.cephCalibrated && cephCount > 0) dataGaps.push("Sefalogram belum dikalibrasi: ukuran milimeter (Wits, U1–NA mm, E-line, McNamara) belum ada.");
+  if (visit.ceph.aiUnreviewed.length) dataGaps.push(`${visit.ceph.aiUnreviewed.length} titik hasil AI belum diperiksa.`);
+  if (a.upper.required == null) dataGaps.push(`Lebar gigi rahang atas belum ada: ${a.upper.missingTeeth.join(", ")}.`);
+  if (a.lower.required == null) dataGaps.push(`Lebar gigi rahang bawah belum ada: ${a.lower.missingTeeth.join(", ")}.`);
+  if (a.upper.available == null) dataGaps.push("Perimeter lengkung rahang atas belum diukur.");
+  if (a.lower.available == null) dataGaps.push("Perimeter lengkung rahang bawah belum diukur.");
+  if (!c.molarRight || !c.molarLeft) dataGaps.push("Relasi molar belum dicatat.");
+  if (c.overjet == null || c.overbite == null) dataGaps.push("Overjet atau overbite belum dicatat.");
 
   const growth = growthStatus(visit.ceph.cvm, a.age, patient.sex);
   const sag = skeletalSagittal(a, patient.sex);
@@ -400,30 +422,30 @@ export function diagnose(patient: Patient, visit: Visit, a: Analysis): Diagnosis
 
   const findings: Finding[] = [...sag.findings];
   if (vert.finding) findings.push(vert.finding);
-  if (angle) findings.push({ domain: "Dental", level: angle === "Angle Class I" ? "info" : "major", text: `${angle}.` });
+  if (angle) findings.push({ domain: "Dental", level: angle === ANGLE_I ? "info" : "major", text: `${angle}.` });
   findings.push(...dentalFindings(a, c), ...transverseFindings(a, c), ...soft.findings);
 
   for (const s of [a.upper, a.lower]) {
     if (s.total == null) continue;
-    const label = s.arch === "upper" ? "Upper" : "Lower";
+    const label = s.arch === "upper" ? "Rahang atas" : "Rahang bawah";
     const detail = s.items.map((i) => `${i.label} ${fmt(i.mm)}`).join("; ");
     findings.push({
       domain: "Space",
       level: s.severity === "severe" || s.severity === "moderate" ? "major" : s.severity === "mild" ? "minor" : "info",
-      text: `${label} arch: total ${fmt(s.total)} mm (${s.severity === "spacing" ? "excess space" : s.severity === "none" ? "no discrepancy" : `${s.severity} crowding`}). ${detail}.`,
+      text: `${label}: total ${fmt(s.total)} mm (${s.severity === "spacing" ? "kelebihan ruang" : s.severity === "none" ? "tidak ada diskrepansi" : CROWD[s.severity ?? ""] ?? s.severity}). ${detail}.`,
     });
   }
-  for (const [k, part] of [["Overall", a.bolton.overall], ["Anterior", a.bolton.anterior]] as const) {
+  for (const [k, part] of [["keseluruhan", a.bolton.overall], ["anterior", a.bolton.anterior]] as const) {
     if (!part) continue;
     findings.push({
       domain: "Space",
       level: part.significant ? "minor" : "info",
-      text: `Bolton ${k.toLowerCase()} ratio ${part.ratio.toFixed(1)}% (norm ${part.norm}%)${part.excessArch && part.excess > 0.5 ? `: ${part.excessArch} excess ${part.excess.toFixed(1)} mm` : ""}${part.significant ? ", clinically significant" : ""}.`,
+      text: `Rasio Bolton ${k} ${part.ratio.toFixed(1)}% (norma ${part.norm}%)${part.excessArch && part.excess > 0.5 ? `: kelebihan ${part.excessArch === "upper" ? "rahang atas" : "rahang bawah"} ${part.excess.toFixed(1)} mm` : ""}${part.significant ? ", bermakna klinis" : ""}.`,
     });
   }
   findings.push({ domain: "Growth", level: "info", text: growth.text });
   findings.push(...rad.findings);
-  if (rad.thirds.length) findings.push({ domain: "Radiographic", level: "minor", text: `Impacted or unerupted third molars (${rad.thirds.join(", ")}): plan assessment or removal, especially if distalisation is considered.` });
+  if (rad.thirds.length) findings.push({ domain: "Radiographic", level: "minor", text: `Molar ketiga impaksi atau belum erupsi (${rad.thirds.join(", ")}): rencanakan evaluasi atau pencabutan, terutama bila distalisasi dipertimbangkan.` });
 
   const archScores = {
     upper: archScore(a.upper, a, "upper", vert.pattern, soft, c),
@@ -431,7 +453,7 @@ export function diagnose(patient: Patient, visit: Visit, a: Analysis): Diagnosis
   };
 
   const cautions: string[] = [
-    "Decision support only. The treating orthodontist confirms every landmark, measurement and the final plan.",
+    "Hanya alat bantu keputusan. Ortodontis yang merawat mengonfirmasi setiap titik, pengukuran dan rencana akhir.",
   ];
   const alternatives: string[] = [];
   const options: ExtractionOption[] = [];
@@ -444,7 +466,7 @@ export function diagnose(patient: Patient, visit: Visit, a: Analysis): Diagnosis
 
   if (sag.severe && growth.growing === false) {
     decision = "surgical opinion";
-    reasons.push(`${sag.text} with growth complete: camouflage may compromise the profile; obtain an orthognathic surgery opinion before deciding on extractions.`);
+    reasons.push(`${sag.text} dengan pertumbuhan sudah selesai: kamuflase dapat merugikan profil; minta pendapat bedah ortognatik sebelum memutuskan ekstraksi.`);
   }
 
   const u = archScores.upper;
@@ -452,14 +474,14 @@ export function diagnose(patient: Patient, visit: Visit, a: Analysis): Diagnosis
   if (decision !== "surgical opinion") {
     if (!u && !l) {
       decision = "insufficient data";
-      reasons.push("Space analysis needs tooth widths and arch perimeter for at least one arch.");
+      reasons.push("Analisis ruang memerlukan lebar gigi dan perimeter lengkung untuk minimal satu rahang.");
     } else {
       const uExt = (u?.score ?? 0) >= 3;
       const lExt = (l?.score ?? 0) >= 3;
       const uBord = (u?.score ?? 0) === 2;
       const lBord = (l?.score ?? 0) === 2;
-      if (u) reasons.push(`Upper arch score ${u.score}: ${u.reasons.join("; ")}.`);
-      if (l) reasons.push(`Lower arch score ${l.score}: ${l.reasons.join("; ")}.`);
+      if (u) reasons.push(`Skor rahang atas ${u.score}: ${u.reasons.join("; ")}.`);
+      if (l) reasons.push(`Skor rahang bawah ${l.score}: ${l.reasons.join("; ")}.`);
       const classII = dental === "II" || (dental == null && sag.cls === "II");
       const classIII = dental === "III" || (dental == null && sag.cls === "III");
       const need = { upper: a.upper.total != null ? -a.upper.total : null, lower: a.lower.total != null ? -a.lower.total : null };
@@ -481,10 +503,10 @@ export function diagnose(patient: Patient, visit: Visit, a: Analysis): Diagnosis
       const firsts = severeNeed >= 8 || soft.protrusive;
 
       if (classII && growth.growing) {
-        alternatives.push("Growing Class II: consider growth modification first (functional appliance such as Twin Block or Herbst, or headgear for maxillary excess), then reassess space.");
+        alternatives.push("Kelas II yang masih tumbuh: pertimbangkan modifikasi pertumbuhan dulu (alat fungsional seperti Twin Block atau Herbst, atau headgear untuk maksila berlebih), lalu evaluasi ulang ruang.");
       }
       if (classIII && growth.growing) {
-        alternatives.push("Growing Class III with maxillary deficiency: consider maxillary expansion with facemask protraction before deciding on extractions.");
+        alternatives.push("Kelas III yang masih tumbuh dengan defisiensi maksila: pertimbangkan ekspansi maksila dengan protraksi facemask sebelum memutuskan ekstraksi.");
       }
 
       if (uExt || lExt) {
@@ -497,66 +519,66 @@ export function diagnose(patient: Patient, visit: Visit, a: Analysis): Diagnosis
           }
         } else if (classIII) {
           mkOption(
-            "Class III camouflage",
+            "Kamuflase Kelas III",
             lExt && (uExt || uBord) ? [15, 25, 34, 44] : [34, 44],
-            "Lower first premolars allow lower incisor retraction to correct the reverse overjet; upper second premolars only if the upper arch also needs space, keeping a Class I canine relation.",
+            "Premolar pertama bawah memungkinkan retraksi insisif bawah untuk mengoreksi overjet terbalik; premolar kedua atas hanya bila rahang atas juga butuh ruang, dengan relasi kaninus Kelas I.",
           );
           if (a.bolton.anterior?.excessArch === "lower" && (need.lower ?? 0) < 6) {
-            mkOption("Single lower incisor", [41], "Mild lower anterior crowding with a lower anterior Bolton excess: a single lower incisor extraction can resolve both. Choose the most displaced or compromised incisor.");
+            mkOption("Satu insisif bawah", [41], "Berjejal ringan anterior bawah dengan kelebihan Bolton anterior bawah: ekstraksi satu insisif bawah dapat mengatasi keduanya. Pilih insisif yang paling malposisi atau bermasalah.");
           }
         } else {
           if (firsts) {
-            mkOption("Four first premolars", [14, 24, 34, 44], "Severe crowding or protrusion: first premolars give the most space close to the anterior segment for alignment and incisor retraction.");
-            mkOption("Upper first, lower second premolars", [14, 24, 35, 45], "Alternative when the lower arch needs less retraction than the upper.");
+            mkOption("Empat premolar pertama", [14, 24, 34, 44], "Berjejal berat atau protrusi: premolar pertama memberi ruang terbesar dekat segmen anterior untuk alignment dan retraksi insisif.");
+            mkOption("Premolar pertama atas, premolar kedua bawah", [14, 24, 35, 45], "Alternatif bila rahang bawah butuh retraksi lebih sedikit daripada rahang atas.");
           } else {
-            mkOption("Four second premolars", [15, 25, 35, 45], "Moderate crowding without protrusion: second premolars give space with less incisor retraction and easier molar protraction.");
-            mkOption("Four first premolars", [14, 24, 34, 44], "Choose if more incisor retraction is wanted after review of the profile.");
+            mkOption("Empat premolar kedua", [15, 25, 35, 45], "Berjejal sedang tanpa protrusi: premolar kedua memberi ruang dengan retraksi insisif lebih sedikit dan protraksi molar lebih mudah.");
+            mkOption("Empat premolar pertama", [14, 24, 34, 44], "Pilih bila diinginkan retraksi insisif lebih besar setelah menilai profil.");
           }
-          if (!uExt && lExt) cautions.push("Only the lower arch scores for extraction: extracting in one arch of a Class I case changes the molar relation; extract in both arches or use IPR in the upper.");
+          if (!uExt && lExt) cautions.push("Hanya rahang bawah yang skornya mengarah ke ekstraksi: ekstraksi di satu rahang pada kasus Kelas I mengubah relasi molar; ekstraksi di kedua rahang atau pakai IPR di rahang atas.");
           if (a.bolton.anterior?.excessArch === "lower" && (need.lower ?? 0) < 6 && !uExt) {
-            mkOption("Single lower incisor", [41], "Lower anterior crowding with a lower anterior Bolton excess and an acceptable upper arch.");
+            mkOption("Satu insisif bawah", [41], "Berjejal anterior bawah dengan kelebihan Bolton anterior bawah dan rahang atas yang dapat diterima.");
           }
         }
       } else if (uBord || lBord) {
         decision = "borderline";
         alternatives.push(
-          "Borderline case: weigh profile and patient preference. Non-extraction options: interproximal reduction (up to about 0.5 mm per contact), arch expansion where the transverse width allows, and distalisation with TADs.",
+          "Kasus borderline: pertimbangkan profil dan keinginan pasien. Pilihan non-ekstraksi: reduksi interproksimal (sampai sekitar 0,5 mm per kontak), ekspansi lengkung bila lebar transversal memungkinkan, dan distalisasi dengan TAD.",
         );
         if (classII) makeII(lBord);
-        else mkOption("If extracting", [15, 25, 35, 45], "Second premolars keep incisor retraction small in a borderline case.");
+        else mkOption("Bila ekstraksi", [15, 25, 35, 45], "Premolar kedua menjaga retraksi insisif tetap kecil pada kasus borderline.");
       } else {
         decision = "non-extraction";
-        alternatives.push("Resolve the space with alignment, levelling and, as needed, IPR or modest expansion.");
-        if (classII && !growth.growing) alternatives.push("Class II molar correction without extraction needs distalisation (TADs or Class II elastics); check third molars on the panoramic.");
+        alternatives.push("Atasi ruang dengan alignment, leveling dan, bila perlu, IPR atau ekspansi ringan.");
+        if (classII && !growth.growing) alternatives.push("Koreksi molar Kelas II tanpa ekstraksi memerlukan distalisasi (TAD atau elastik Kelas II); periksa molar ketiga pada panoramik.");
       }
 
       function makeII(lowerToo: boolean) {
         if (lowerToo) {
           mkOption(
-            "Upper first, lower second premolars",
+            "Premolar pertama atas, premolar kedua bawah",
             [14, 24, 35, 45],
-            "Class II with crowding in both arches: upper first premolars correct the canine relation and overjet, lower second premolars help the molar move mesially into Class I.",
+            "Kelas II dengan berjejal di kedua rahang: premolar pertama atas mengoreksi relasi kaninus dan overjet, premolar kedua bawah membantu molar bergerak ke mesial menjadi Kelas I.",
           );
         } else {
           mkOption(
-            "Upper first premolars only",
+            "Hanya premolar pertama atas",
             [14, 24],
-            "Class II camouflage: upper first premolars to retract the upper incisors and reduce overjet. Molars finish in Class II, canines in Class I.",
+            "Kamuflase Kelas II: premolar pertama atas untuk retraksi insisif atas dan mengurangi overjet. Molar berakhir Kelas II, kaninus Kelas I.",
           );
         }
         if (molarR !== molarL) {
-          cautions.push("Asymmetric molar relation (subdivision): consider an asymmetric extraction pattern, for example an upper premolar on the Class II side only, after checking the dental and facial midlines.");
+          cautions.push("Relasi molar asimetris (subdivisi): pertimbangkan pola ekstraksi asimetris, misalnya premolar atas hanya di sisi Kelas II, setelah memeriksa garis tengah gigi dan wajah.");
         }
       }
     }
   }
 
-  if (vert.pattern === "hypodivergent" && decision === "extraction") cautions.push("Low-angle pattern: control the bite during space closure.");
-  if (soft.retrusive && decision === "extraction") cautions.push("Retrusive soft tissue: extraction with maximum retraction may flatten the profile.");
+  if (vert.pattern === "hypodivergent" && decision === "extraction") cautions.push("Pola sudut rendah: kontrol gigitan selama penutupan ruang.");
+  if (soft.retrusive && decision === "extraction") cautions.push("Jaringan lunak retrusif: ekstraksi dengan retraksi maksimal dapat membuat profil datar.");
 
-  const headlineParts = [sag.cls ? `Skeletal Class ${sag.cls}` : null, vert.pattern, angle].filter(Boolean);
+  const headlineParts = [sag.cls ? `Kelas ${sag.cls} skeletal` : null, vert.pattern ? VERTICAL_LABEL[vert.pattern] : null, angle].filter(Boolean);
   return {
-    headline: headlineParts.length ? headlineParts.join(", ") : "Not enough data for a diagnosis yet",
+    headline: headlineParts.length ? headlineParts.join(", ") : "Data belum cukup untuk diagnosis",
     skeletalClass: sag.cls,
     skeletalText: sag.text,
     verticalPattern: vert.pattern,
