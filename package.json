@@ -8,7 +8,8 @@
     "build": "tsc -b && vite build",
     "preview": "vite preview",
     "test": "vitest run",
-    "typecheck": "tsc -b --noEmit"
+    "typecheck": "tsc -b --noEmit",
+    "build:single": "tsc -b && vite build --mode single && node scripts/single-file.mjs"
   },
   "dependencies": {
     "@anthropic-ai/sdk": "^1.22.0",

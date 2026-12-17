@@ -4,13 +4,18 @@ A browser app for orthodontic records: cephalometric tracing, tooth size and spa
 
 It is decision support. Every landmark, measurement and suggestion needs the treating orthodontist's review.
 
-## Run it
+## Quick start (no install)
+
+Download `release/ortho-analysis.html` and double-click it. It opens in your browser and works offline; use Chrome or Edge. Your records are saved in that browser, so export a backup from **Settings & backup** now and then.
+
+## Run it from source
 
 ```sh
 npm install
 npm run dev        # http://localhost:5173
 npm run build      # static site in dist/, open with any static host
 npm test
+npm run build:single   # rebuilds release/ortho-analysis.html
 ```
 
 ## Where the data lives

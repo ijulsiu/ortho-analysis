@@ -1,13 +1,14 @@
 import { useMemo, useState } from "react";
 import { ImageCanvas, type CanvasLine, type CanvasPoint } from "../components/ImageCanvas";
 import { SpaceSummary } from "../components/SpaceSummary";
-import { useImageUrl, useStore, useTask } from "../hooks";
+import { useStore, useTask } from "../hooks";
+import { PhotoChoice } from "../components/PhotoChoice";
 import { aiErrorMessage, aiToothPoints } from "../lib/ai";
 import { analyse, archPerimeter, archScale, archWidthMeasure, archWidths, perspectiveCheck } from "../lib/derive";
 import { catmullRom, dist, type Pt } from "../lib/geometry";
 import { getImage } from "../lib/storage";
 import { type Arch, MOLAR_TO_MOLAR, toothName } from "../lib/teeth";
-import { IMAGE_KIND_LABEL, type ArchModel, type ImageRef } from "../lib/types";
+import { IMAGE_KIND_LABEL, type ArchModel } from "../lib/types";
 
 type Mode = "calibrate" | "teeth" | "perimeter" | "canine" | "premolar" | "molar";
 type WidthKind = "canine" | "premolar" | "molar";
@@ -17,17 +18,6 @@ const WIDTH_HINT: Record<WidthKind, string> = {
   premolar: "Interpremolar width (Pont): upper, distal pits of the first premolars; lower, contact points between first and second premolars.",
   molar: "Intermolar width (Pont): upper, mesial pits of the first molars; lower, distobuccal cusp tips of the first molars.",
 };
-
-function PhotoChoice({ img, onPick }: { img: ImageRef; onPick: () => void }) {
-  const url = useImageUrl(img.id);
-  return (
-    <button type="button" className="thumb-pick" onClick={onPick}>
-      {url ? <img src={url} alt="" /> : <span className="muted small">Loading</span>}
-      <span className="small">{img.name}</span>
-      <span className="small muted">{IMAGE_KIND_LABEL[img.kind]}</span>
-    </button>
-  );
-}
 
 export function ModelsTab() {
   const { visit, patient, settings, updateVisit, apiKey } = useStore();

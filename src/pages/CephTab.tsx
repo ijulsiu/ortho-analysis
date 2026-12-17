@@ -2,6 +2,7 @@ import { useMemo, useState } from "react";
 import { ImageCanvas, type CanvasLine, type CanvasPoint } from "../components/ImageCanvas";
 import { MeasureTable } from "../components/MeasureTable";
 import { CvmGuide } from "../components/CvmGuide";
+import { PhotoChoice } from "../components/PhotoChoice";
 import { useStore, useTask } from "../hooks";
 import { aiCephLandmarks, aiErrorMessage } from "../lib/ai";
 import { LANDMARKS, LANDMARK_BY_ID, TRACING_LINES, type LandmarkGroup } from "../lib/ceph/landmarks";
@@ -38,9 +39,32 @@ export function CephTab() {
 
   if (!img) {
     return (
-      <div className="panel empty-state">
+      <div className="panel empty-state stack">
         <h2>No lateral cephalogram for this visit</h2>
-        <p>Upload one on the Records tab and set its type to “Lateral cephalogram”.</p>
+        {visit.images.length ? (
+          <>
+            <p>Which image is the lateral cephalogram?</p>
+            <div className="viewer empty" style={{ height: "auto", padding: 16 }}>
+              <div className="thumb-picks" style={{ width: "100%" }}>
+                {visit.images.map((im) => (
+                  <PhotoChoice
+                    key={im.id}
+                    img={im}
+                    onPick={() =>
+                      updateVisit((v) => {
+                        const x = v.images.find((i) => i.id === im.id);
+                        if (x) x.kind = "ceph";
+                        v.ceph.imageId = im.id;
+                      })
+                    }
+                  />
+                ))}
+              </div>
+            </div>
+          </>
+        ) : (
+          <p>Upload it on the Records tab.</p>
+        )}
       </div>
     );
   }
