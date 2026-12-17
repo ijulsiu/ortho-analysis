@@ -38,7 +38,9 @@ export function MeasureTable({ results, compact = false }: { results: MeasureRes
                     <td className="r num v">
                       {r.value != null
                         ? `${r.value.toFixed(1)}${r.def.unit}`
-                        : r.missing.length
+                        : r.hidden.length
+                          ? <span className="muted small">dilewati: {r.hidden.join(", ")} tidak terlihat</span>
+                          : r.missing.length
                           ? <span className="muted small">perlu {r.missing.join(", ")}</span>
                           : r.needsCalibration
                             ? <span className="muted small">perlu kalibrasi</span>

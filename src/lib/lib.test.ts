@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { evaluate, mcnamaraExpected, type Landmarks } from "./ceph/analyses";
-import { archSpace, bolton, classifyDiscrepancy, headPlateCorrection, targetFMIA } from "./space";
+import { archSpace, bolton, carey, classifyDiscrepancy, headPlateCorrection, howes, targetFMIA } from "./space";
 import { catmullRom, polylineLength, smoothCurveLength } from "./geometry";
 import { analyse } from "./derive";
 import { diagnose } from "./diagnosis";
@@ -335,5 +335,45 @@ describe("AI panoramic reading", () => {
     expect(texts.some((t) => t.startsWith("Lesi periapikal") && t.includes("36"))).toBe(true);
     expect(texts.some((t) => t.startsWith("Apeks belum menutup"))).toBe(false); // third molar: normal development
     expect(texts).toContain("Temuan umum AI: Kondilus simetris.");
+  });
+});
+
+describe("Howes and Carey", () => {
+  const widths: Record<number, number> = { 16: 10, 15: 7, 14: 7, 13: 8, 12: 6.5, 11: 8.5, 21: 8.5, 22: 6.5, 23: 8, 24: 7, 25: 7, 26: 10 };
+
+  it("computes Howes indices against the 6–6 tooth material", () => {
+    const h = howes(widths, "upper", 40, 33)!;
+    expect(h.toothMaterial).toBeCloseTo(94);
+    expect(h.premolarIndex).toBeCloseTo((40 / 94) * 100, 5);
+    expect(h.basalIndex).toBeCloseTo((33 / 94) * 100, 5);
+    expect(h.verdict).toBe("extraction");
+    expect(howes(widths, "upper", 40, 38)!.verdict).toBe("borderline");
+    expect(howes(widths, "upper", 40, 42)!.verdict).toBe("adequate");
+  });
+
+  it("needs every tooth from 6 to 6 and leaves the verdict open without a basal width", () => {
+    expect(howes({ ...widths, 26: undefined as unknown as number }, "upper", 40, 40)).toBeNull();
+    expect(howes(widths, "upper", 40)!.verdict).toBeUndefined();
+  });
+
+  it("bands Carey by the lower crowding", () => {
+    expect(carey(1)!.band).toBe("none");
+    expect(carey(-2)!.band).toBe("ipr");
+    expect(carey(-4)!.band).toBe("second-premolar");
+    expect(carey(-6)!.band).toBe("first-premolar");
+    expect(carey(null)).toBeNull();
+  });
+});
+
+describe("landmarks marked not visible", () => {
+  it("reports skipped measures as hidden rather than merely missing", () => {
+    const lm = synthetic();
+    delete lm.A;
+    const res = evaluate({ lm, mmPerPx: 1, sex: "female", ageYears: 16, notVisible: ["A"] });
+    const sna = res.find((r) => r.def.id === "SNA")!;
+    expect(sna.value).toBeNull();
+    expect(sna.hidden).toEqual(["A"]);
+    const snb = res.find((r) => r.def.id === "SNB")!;
+    expect(snb.hidden).toEqual([]);
   });
 });

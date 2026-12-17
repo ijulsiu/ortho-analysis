@@ -1,7 +1,7 @@
 import { type AnbRule, anbRule, effectiveNorms } from "./ceph/norms";
 import { dist, smoothCurveLength } from "./geometry";
 import { type CephContext, type MeasureResult, evaluate, resultMap } from "./ceph/analyses";
-import { type ArchSpace, type BoltonResult, type PontResult, type Widths, archSpace, bolton, pont } from "./space";
+import { type ArchSpace, type BoltonResult, type CareyResult, type HowesResult, type PontResult, type Widths, archSpace, bolton, carey, howes, pont } from "./space";
 import type { ArchModel, Calibration, Patient, Settings, Visit } from "./types";
 import { ageAt } from "./types";
 import { type Arch, MEAN_WIDTH, MOLAR_TO_MOLAR, ARCH_ORDER } from "./teeth";
@@ -128,12 +128,19 @@ export interface Analysis {
     upper: Partial<Record<"canine" | "premolar" | "molar", number>>;
     lower: Partial<Record<"canine" | "premolar" | "molar", number>>;
   };
+  howes: Record<Arch, HowesResult | null>;
+  carey: CareyResult | null;
+}
+
+function howesFor(widths: Widths, arch: Arch, m: ArchModel, pontPremolar: number | undefined): HowesResult | null {
+  const typed = m.howesPremolarWidth;
+  return howes(widths, arch, typed ?? pontPremolar, m.howesBasalWidth, typed == null && pontPremolar != null);
 }
 
 export function analyse(patient: Patient, visit: Visit, settings: Settings): Analysis {
   const age = ageAt(patient, visit.date);
   const scale = mmPerPx(visit.ceph.calibration);
-  const ctx: CephContext = { lm: visit.ceph.landmarks, mmPerPx: scale, sex: patient.sex, ageYears: age };
+  const ctx: CephContext = { lm: visit.ceph.landmarks, mmPerPx: scale, sex: patient.sex, ageYears: age, notVisible: visit.ceph.notVisible ?? [] };
   const norms = effectiveNorms(settings);
   const ceph = evaluate(ctx, norms);
   const v = resultMap(ceph);
@@ -170,5 +177,10 @@ export function analyse(patient: Patient, visit: Visit, settings: Settings): Ana
     pont: pont(widths, upperArchWidths.premolar, upperArchWidths.molar),
     anbRule: anbRule(settings),
     archWidths: { upper: upperArchWidths, lower: aw(lowerM) },
+    howes: {
+      upper: howesFor(widths, "upper", visit.models.upper, upperArchWidths.premolar),
+      lower: howesFor(widths, "lower", lowerM, aw(lowerM).premolar),
+    },
+    carey: carey(lower.archDiscrepancy),
   };
 }

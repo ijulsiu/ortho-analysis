@@ -264,6 +264,13 @@ export function ModelsTab() {
             selectedKey={mode === "teeth" ? `t:${cursor.tooth}:${cursor.side}` : null}
             hint={hint}
             onUndo={undoLast}
+            onStep={(dir) => {
+              // walks the contact points: 16 mesial, 16 distal, 15 mesial ... in the order they are traced
+              const order = teeth.flatMap((t) => [{ tooth: t, side: "m" as const }, { tooth: t, side: "d" as const }]);
+              const i = order.findIndex((o) => o.tooth === cursor.tooth && o.side === cursor.side);
+              setMode("teeth");
+              setCursor(order[(i + dir + order.length) % order.length]);
+            }}
             canUndo={undo[arch].length > 0}
             undoLabel={undo[arch][undo[arch].length - 1]?.label}
             guide={<ArchDiagram arch={arch} target={target} />}
@@ -490,6 +497,31 @@ export function ModelsTab() {
                 </label>
               </div>
             )}
+          </section>
+
+          <section className="panel stack">
+            <h3>Analisis Howes</h3>
+            <p className="small muted">
+              Menilai apakah tulang basal cukup lebar untuk menampung gigi. Lebar basal hanya bisa diukur pada model studi dengan kaliper, setinggi apeks premolar pertama (fossa kaninus), sekitar 8 mm di bawah puncak papila interdental.
+            </p>
+            <div className="formgrid">
+              <label className="field">
+                <span>Lebar antar puncak tonjol bukal premolar pertama (mm)</span>
+                <input
+                  type="number"
+                  step={0.1}
+                  min={0}
+                  placeholder={archWidthMeasure(model, "premolar")?.toFixed(1) ?? ""}
+                  value={model.howesPremolarWidth ?? ""}
+                  onChange={(e) => upd((m) => void (m.howesPremolarWidth = e.target.value === "" ? undefined : +e.target.value))}
+                />
+              </label>
+              <label className="field">
+                <span>Lebar basal setinggi apeks premolar pertama (mm)</span>
+                <input type="number" step={0.1} min={0} value={model.howesBasalWidth ?? ""} onChange={(e) => upd((m) => void (m.howesBasalWidth = e.target.value === "" ? undefined : +e.target.value))} />
+              </label>
+            </div>
+            <p className="small muted">Bila lebar premolar dikosongkan, dipakai lebar interpremolar Pont (diukur dari fossa, sedikit lebih sempit dari puncak tonjol).</p>
           </section>
 
           <section className="panel">

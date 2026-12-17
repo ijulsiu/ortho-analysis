@@ -254,6 +254,17 @@ function transverseFindings(a: Analysis, c: Clinical): Finding[] {
       text: `Indeks Pont: lebar premolar ${fmt(a.pont.premolarDiff)} mm, lebar molar ${fmt(a.pont.molarDiff)} mm dari ideal${narrow ? " (lengkung sempit; ekspansi dapat menambah ruang)" : ""}. Indeks Pont bergantung pada populasi; pakai hanya sebagai panduan.`,
     });
   }
+  for (const h of [a.howes.upper, a.howes.lower]) {
+    if (!h?.verdict || h.basalIndex == null) continue;
+    const label = h.arch === "upper" ? "rahang atas" : "rahang bawah";
+    out.push({
+      domain: "Transverse",
+      level: h.verdict === "extraction" ? "major" : h.verdict === "borderline" ? "minor" : "info",
+      text: `Analisis Howes ${label}: lebar basal ${h.basalIndex.toFixed(1)}% dari material gigi 6–6 (${fmt(h.toothMaterial)} mm)${
+        h.verdict === "extraction" ? ", di bawah 37%: tulang basal tidak cukup untuk menampung gigi, cenderung ekstraksi" : h.verdict === "borderline" ? ", 37–44%: borderline" : ", 44% atau lebih: basal cukup, ekspansi premolar masih mungkin"
+      }.`,
+    });
+  }
   return out;
 }
 
@@ -447,6 +458,11 @@ export function diagnose(patient: Patient, visit: Visit, a: Analysis): Diagnosis
   const dataGaps: string[] = [];
   const cephCount = Object.keys(visit.ceph.landmarks).length;
   if (cephCount < 10) dataGaps.push("Tracing sefalometri belum lengkap.");
+  const hidden = visit.ceph.notVisible ?? [];
+  if (hidden.length) {
+    const skipped = a.ceph.filter((r) => r.hidden.length).map((r) => r.def.label);
+    dataGaps.push(`Titik tidak terlihat pada sefalogram: ${hidden.join(", ")}.${skipped.length ? ` Pengukuran yang dilewati: ${skipped.join(", ")}.` : ""}`);
+  }
   if (!a.cephCalibrated && cephCount > 0) dataGaps.push("Sefalogram belum dikalibrasi: ukuran milimeter (Wits, U1–NA mm, E-line, McNamara) belum ada.");
   if (visit.ceph.aiUnreviewed.length) dataGaps.push(`${visit.ceph.aiUnreviewed.length} titik hasil AI belum diperiksa.`);
   if (a.upper.required == null) dataGaps.push(`Lebar gigi rahang atas belum ada: ${a.upper.missingTeeth.join(", ")}.`);
@@ -477,6 +493,9 @@ export function diagnose(patient: Patient, visit: Visit, a: Analysis): Diagnosis
       level: s.severity === "severe" || s.severity === "moderate" ? "major" : s.severity === "mild" ? "minor" : "info",
       text: `${label}: total ${fmt(s.total)} mm (${s.severity === "spacing" ? "kelebihan ruang" : s.severity === "none" ? "tidak ada diskrepansi" : CROWD[s.severity ?? ""] ?? s.severity}). ${detail}.`,
     });
+  }
+  if (a.carey && a.carey.band !== "none") {
+    findings.push({ domain: "Space", level: "info", text: `Analisis Carey: diskrepansi rahang bawah ${fmt(a.carey.discrepancy)} mm. ${a.carey.text}` });
   }
   for (const [k, part] of [["keseluruhan", a.bolton.overall], ["anterior", a.bolton.anterior]] as const) {
     if (!part) continue;

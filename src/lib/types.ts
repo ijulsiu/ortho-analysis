@@ -83,6 +83,8 @@ export interface CephTracing {
   landmarks: Record<string, Pt>;
   /** landmarks placed by AI and not yet reviewed */
   aiUnreviewed: string[];
+  /** landmarks the clinician marked as not visible on this image; measurements that need them are skipped */
+  notVisible?: string[];
   calibration: Calibration;
   cvm?: CVMStage;
 }
@@ -109,6 +111,10 @@ export interface ArchModel {
   refTooth?: { tooth: number; mm: number };
   /** scale from average tooth sizes, when there is neither a ruler nor a measured tooth */
   estimateScale?: boolean;
+  /** Howes: arch width between the buccal cusp tips of the first premolars, mm */
+  howesPremolarWidth?: number;
+  /** Howes: basal arch width at the premolar apices (canine fossa), measured on the cast with a caliper, mm */
+  howesBasalWidth?: number;
 }
 
 export type MolarClass = "I" | "II-half" | "II-full" | "III-half" | "III-full";

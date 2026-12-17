@@ -27,7 +27,8 @@ const STEPS: [string, [Tab, string][]][] = [
 /** Short progress note shown after a tab name, only where there is a countable amount of work. */
 function tabProgress(tab: Tab, visit: Visit): string | null {
   if (tab === "records") return visit.images.length ? `${visit.images.length}` : null;
-  if (tab === "ceph") return `${Object.keys(visit.ceph.landmarks).length}/${LANDMARKS.length}`;
+  // a point marked not visible is done: it was looked for
+  if (tab === "ceph") return `${Object.keys(visit.ceph.landmarks).length + (visit.ceph.notVisible?.length ?? 0)}/${LANDMARKS.length}`;
   if (tab === "models") {
     const n = (["upper", "lower"] as const).reduce((a, arch) => a + MOLAR_TO_MOLAR[arch].filter((t) => visit.models[arch].points[t]?.m && visit.models[arch].points[t]?.d).length, 0);
     return `${n}/24`;

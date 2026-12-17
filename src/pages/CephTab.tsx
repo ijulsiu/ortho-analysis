@@ -30,7 +30,8 @@ export function CephTab() {
   const cephImages = visit.images.filter((i) => i.kind === "ceph");
   const img = visit.images.find((i) => i.id === ceph.imageId) ?? cephImages[0];
   const [mode, setMode] = useState<"trace" | "calibrate">("trace");
-  const firstMissing = LANDMARKS.find((l) => !ceph.landmarks[l.id])?.id ?? null;
+  const hidden = new Set(ceph.notVisible ?? []);
+  const firstMissing = LANDMARKS.find((l) => !ceph.landmarks[l.id] && !hidden.has(l.id))?.id ?? null;
   const [current, setCurrent] = useState<string | null>(firstMissing);
   const [replaceAll, setReplaceAll] = useState(false);
   const ai = useTask();
@@ -89,8 +90,36 @@ export function CephTab() {
 
   const nextAfter = (id: string, lm: Record<string, unknown>) => {
     const i = LANDMARKS.findIndex((l) => l.id === id);
-    const after = [...LANDMARKS.slice(i + 1), ...LANDMARKS.slice(0, i)].find((l) => !lm[l.id] && l.id !== id);
+    const after = [...LANDMARKS.slice(i + 1), ...LANDMARKS.slice(0, i)].find((l) => !lm[l.id] && !hidden.has(l.id) && l.id !== id);
     return after?.id ?? null;
+  };
+
+  const toggleHidden = () => {
+    if (!current) return;
+    const id = current;
+    const prevPt = ceph.landmarks[id];
+    const wasHidden = hidden.has(id);
+    setUndo((u) => [
+      ...u,
+      {
+        label: `${id} tidak terlihat`,
+        select: id,
+        restore: (v) => {
+          if (prevPt) v.ceph.landmarks[id] = prevPt;
+          v.ceph.notVisible = wasHidden ? [...(v.ceph.notVisible ?? []).filter((x) => x !== id), id] : (v.ceph.notVisible ?? []).filter((x) => x !== id);
+        },
+      },
+    ]);
+    updateVisit((v) => {
+      const list = (v.ceph.notVisible ?? []).filter((x) => x !== id);
+      if (wasHidden) v.ceph.notVisible = list;
+      else {
+        v.ceph.notVisible = [...list, id];
+        delete v.ceph.landmarks[id];
+        v.ceph.aiUnreviewed = v.ceph.aiUnreviewed.filter((x) => x !== id);
+      }
+    });
+    if (!wasHidden) setCurrent(nextAfter(id, { ...ceph.landmarks, [id]: undefined }));
   };
 
   const onPick = (pt: { x: number; y: number }) => {
@@ -110,6 +139,7 @@ export function CephTab() {
     const id = current;
     const prev = ceph.landmarks[id];
     const wasAi = ceph.aiUnreviewed.includes(id);
+    const wasHidden = hidden.has(id);
     setUndo((u) => [
       ...u,
       {
@@ -119,12 +149,14 @@ export function CephTab() {
           if (prev) v.ceph.landmarks[id] = prev;
           else delete v.ceph.landmarks[id];
           if (wasAi && !v.ceph.aiUnreviewed.includes(id)) v.ceph.aiUnreviewed.push(id);
+          if (wasHidden) v.ceph.notVisible = [...(v.ceph.notVisible ?? []), id];
         },
       },
     ]);
     updateVisit((v) => {
       v.ceph.landmarks[id] = pt;
       v.ceph.aiUnreviewed = v.ceph.aiUnreviewed.filter((x) => x !== id);
+      v.ceph.notVisible = (v.ceph.notVisible ?? []).filter((x) => x !== id);
     });
     setCurrent(nextAfter(id, { ...ceph.landmarks, [id]: pt }));
   };
@@ -155,6 +187,7 @@ export function CephTab() {
         const added: string[] = [];
         for (const [id, pt] of Object.entries(found)) {
           if (!replaceAll && v.ceph.landmarks[id]) continue;
+          if (v.ceph.notVisible?.includes(id)) continue;
           v.ceph.landmarks[id] = pt;
           added.push(id);
         }
@@ -200,6 +233,12 @@ export function CephTab() {
         hint={hint}
         guide={mode === "trace" && current ? <CephDiagram id={current} /> : undefined}
         onUndo={undoLast}
+        onStep={(dir) => {
+          const i = LANDMARKS.findIndex((l) => l.id === current);
+          const n = LANDMARKS.length;
+          setMode("trace");
+          setCurrent(LANDMARKS[(((i < 0 ? (dir > 0 ? -1 : 0) : i) + dir) % n + n) % n].id);
+        }}
         canUndo={undo.length > 0}
         undoLabel={undo[undo.length - 1]?.label}
         modes={
@@ -226,7 +265,10 @@ export function CephTab() {
         )}
 
         <section className="panel stack">
-          <h3>Titik {placed}/{LANDMARKS.length}</h3>
+          <h3>
+            Titik {placed}/{LANDMARKS.length}
+            {hidden.size > 0 && <span className="muted small"> · {hidden.size} tidak terlihat</span>}
+          </h3>
           <div className="row">
             <button type="button" className="ai" disabled={ai.busy || !apiKey} onClick={runAi}>
               {ai.busy ? "Mencari titik…" : "Tracing otomatis AI"}
@@ -254,7 +296,10 @@ export function CephTab() {
                       <button type="button" aria-current={current === l.id} onClick={() => { setMode("trace"); setCurrent(l.id); }} {...hover.bind(() => <CephGuideCard id={l.id} />)}>
                         <b>{l.id}</b>
                         <span>{l.name}</span>
-                        <span className={`dot ${set ? (unreviewed.has(l.id) ? "ai" : "set") : ""}`} aria-label={set ? "sudah ditempatkan" : "belum ditempatkan"} />
+                        <span
+                          className={`dot ${set ? (unreviewed.has(l.id) ? "ai" : "set") : hidden.has(l.id) ? "nv" : ""}`}
+                          aria-label={set ? "sudah ditempatkan" : hidden.has(l.id) ? "tidak terlihat" : "belum ditempatkan"}
+                        />
                       </button>
                     </li>
                   );
@@ -271,7 +316,14 @@ export function CephTab() {
             >
               Hapus {current ?? "titik"}
             </button>
+            <button type="button" disabled={!current} onClick={toggleHidden} aria-pressed={!!current && hidden.has(current)}>
+              {current && hidden.has(current) ? `${current} terlihat lagi` : `${current ?? "Titik"} tidak terlihat`}
+            </button>
           </div>
+          <p className="small muted">
+            Pakai “tidak terlihat” untuk titik yang memang tidak tampak pada gambar ini. Titik itu dianggap sudah diperiksa; pengukuran yang memakainya dilewati dan
+            disebut di diagnosis.
+          </p>
         </section>
 
         <details className="panel fold" open={!scale}>

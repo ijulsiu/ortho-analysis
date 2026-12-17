@@ -332,3 +332,59 @@ export function boltonPlans(widths: Widths, b: BoltonResult, threshold = 1.5): B
   }
   return plans;
 }
+
+export interface HowesResult {
+  arch: Arch;
+  /** tooth material: sum of the mesiodistal widths of the 12 teeth from first molar to first molar, mm */
+  toothMaterial: number;
+  /** premolar diameter: arch width between the buccal cusp tips of the first premolars, mm */
+  premolarWidth?: number;
+  /** true when the premolar width was taken from the Pont interpremolar measurement (pits), not typed */
+  premolarFromPont?: boolean;
+  /** premolar basal arch width at the level of the premolar apices (canine fossa), mm, measured on the cast */
+  basalWidth?: number;
+  /** premolar width / tooth material × 100 (about 43% in a well-proportioned arch) */
+  premolarIndex?: number;
+  /** basal width / tooth material × 100 */
+  basalIndex?: number;
+  /** Howes: below 37% extraction, 37–44% borderline, 44% or more enough basal bone */
+  verdict?: "extraction" | "borderline" | "adequate";
+}
+
+/**
+ * Howes' analysis: is the apical base wide enough to carry the teeth?
+ * The basal width must be measured on the study cast with a caliper; it cannot be read from an occlusal photo.
+ */
+export function howes(widths: Widths, arch: Arch, premolarWidth?: number, basalWidth?: number, premolarFromPont = false): HowesResult | null {
+  const tm = sumWidths(widths, MOLAR_TO_MOLAR[arch]);
+  if (tm.missing.length) return null;
+  const r: HowesResult = { arch, toothMaterial: tm.sum };
+  if (premolarWidth != null && premolarWidth > 0) {
+    r.premolarWidth = premolarWidth;
+    r.premolarFromPont = premolarFromPont;
+    r.premolarIndex = (premolarWidth / tm.sum) * 100;
+  }
+  if (basalWidth != null && basalWidth > 0) {
+    r.basalWidth = basalWidth;
+    r.basalIndex = (basalWidth / tm.sum) * 100;
+    r.verdict = r.basalIndex < 37 ? "extraction" : r.basalIndex < 44 ? "borderline" : "adequate";
+  }
+  return r;
+}
+
+export interface CareyResult {
+  /** lower arch length discrepancy, available minus required; negative is crowding, mm */
+  discrepancy: number;
+  band: "none" | "ipr" | "second-premolar" | "first-premolar";
+  text: string;
+}
+
+/** Carey's lower arch analysis: the size of the discrepancy suggests how to gain the space. */
+export function carey(lowerDiscrepancy: number | null): CareyResult | null {
+  if (lowerDiscrepancy == null) return null;
+  const crowd = -lowerDiscrepancy;
+  if (crowd <= 0) return { discrepancy: lowerDiscrepancy, band: "none", text: "Tidak ada kekurangan ruang di rahang bawah." };
+  if (crowd <= 2.5) return { discrepancy: lowerDiscrepancy, band: "ipr", text: "Kekurangan 0–2,5 mm: cukup dengan pengurangan proksimal (IPR)." };
+  if (crowd <= 5) return { discrepancy: lowerDiscrepancy, band: "second-premolar", text: "Kekurangan 2,5–5 mm: pertimbangkan ekstraksi premolar kedua." };
+  return { discrepancy: lowerDiscrepancy, band: "first-premolar", text: "Kekurangan lebih dari 5 mm: pertimbangkan ekstraksi premolar pertama." };
+}

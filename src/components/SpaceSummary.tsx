@@ -5,6 +5,11 @@ const sign = (n: number) => `${n > 0 ? "+" : ""}${n.toFixed(1)}`;
 const ARCH = (a: string) => (a === "upper" ? "rahang atas" : "rahang bawah");
 const CROWD: Record<string, string> = { mild: "berjejal ringan", moderate: "berjejal sedang", severe: "berjejal berat" };
 
+const ARCHES = ["upper", "lower"] as const;
+const HOWES_LABEL = { extraction: "basal sempit, cenderung ekstraksi", borderline: "borderline", adequate: "basal cukup" } as const;
+const fmtMm = (v?: number) => (v != null ? `${v.toFixed(1)} mm` : "–");
+const fmtPct = (v?: number) => (v != null ? `${v.toFixed(1)}%` : "–");
+
 function ArchBlock({ s }: { s: ArchSpace }) {
   const label = s.arch === "upper" ? "Rahang atas" : "Rahang bawah";
   return (
@@ -93,6 +98,35 @@ export function SpaceSummary({ analysis }: { analysis: Analysis }) {
               <tr><td>Lebar 6–6 ideal</td><td className="r num">{pont.molarIdeal.toFixed(1)} mm{pont.molarDiff != null && ` (terukur ${sign(pont.molarDiff)})`}</td></tr>
             </tbody>
           </table>
+        </div>
+      )}
+      {(analysis.howes.upper || analysis.howes.lower) && (
+        <div>
+          <h4>Analisis Howes</h4>
+          <table>
+            <thead>
+              <tr><th></th><th className="r">Rahang atas</th><th className="r">Rahang bawah</th></tr>
+            </thead>
+            <tbody>
+              <tr><td>Material gigi 6–6 (TM)</td>{ARCHES.map((a) => <td key={a} className="r num">{analysis.howes[a] ? `${analysis.howes[a]!.toothMaterial.toFixed(1)} mm` : "–"}</td>)}</tr>
+              <tr><td>Lebar premolar (PMD)</td>{ARCHES.map((a) => <td key={a} className="r num">{fmtMm(analysis.howes[a]?.premolarWidth)}{analysis.howes[a]?.premolarFromPont ? "*" : ""}</td>)}</tr>
+              <tr><td>PMD / TM (normal ±43%)</td>{ARCHES.map((a) => <td key={a} className="r num">{fmtPct(analysis.howes[a]?.premolarIndex)}</td>)}</tr>
+              <tr><td>Lebar basal (PMBAW)</td>{ARCHES.map((a) => <td key={a} className="r num">{fmtMm(analysis.howes[a]?.basalWidth)}</td>)}</tr>
+              <tr><td>PMBAW / TM</td>{ARCHES.map((a) => <td key={a} className="r num">{fmtPct(analysis.howes[a]?.basalIndex)}</td>)}</tr>
+              <tr><td>Kesimpulan</td>{ARCHES.map((a) => <td key={a} className="r">{analysis.howes[a]?.verdict ? HOWES_LABEL[analysis.howes[a]!.verdict!] : "lebar basal belum diisi"}</td>)}</tr>
+            </tbody>
+          </table>
+          {(analysis.howes.upper?.premolarFromPont || analysis.howes.lower?.premolarFromPont) && <p className="small muted">* diambil dari lebar interpremolar Pont.</p>}
+          <p className="small muted">Kurang dari 37%: tulang basal tidak cukup, cenderung ekstraksi. 37–44%: borderline. 44% atau lebih: basal cukup, ekspansi premolar masih mungkin.</p>
+        </div>
+      )}
+      {analysis.carey && (
+        <div>
+          <h4>Analisis Carey (rahang bawah)</h4>
+          <p className="small">
+            Diskrepansi <b className="num">{sign(analysis.carey.discrepancy)} mm</b>. {analysis.carey.text}
+          </p>
+          <p className="small muted">Pedoman kasar dari besar kekurangan ruang saja; profil wajah dan sefalometri tetap menentukan.</p>
         </div>
       )}
       <p className="small muted">Nilai negatif berarti butuh ruang. Koreksi insisif dan kurva Spee bersifat perkiraan; sesuaikan dengan tujuan perawatan.</p>

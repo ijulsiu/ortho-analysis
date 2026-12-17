@@ -20,6 +20,8 @@ export interface CephContext {
   mmPerPx: number | null;
   sex: Sex;
   ageYears: number | null;
+  /** landmarks marked as not visible on the image */
+  notVisible?: string[];
 }
 
 export interface Norm {
@@ -416,12 +418,15 @@ export interface MeasureResult {
   severity: Severity | null;
   direction: "low" | "high" | null;
   missing: string[];
+  /** required landmarks the clinician marked as not visible; the measurement is skipped */
+  hidden: string[];
   needsCalibration: boolean;
 }
 
 export function evaluate(ctx: CephContext, overrides: Record<string, Norm> = {}): MeasureResult[] {
   return MEASURES.map((def) => {
     const missing = def.requires.filter((id) => !ctx.lm[id]);
+    const hidden = missing.filter((id) => ctx.notVisible?.includes(id));
     const needsCalibration = def.unit === "mm" && ctx.mmPerPx == null;
     let value: number | null = null;
     if (missing.length === 0 && !needsCalibration) {
@@ -438,7 +443,7 @@ export function evaluate(ctx: CephContext, overrides: Record<string, Norm> = {})
       severity = az <= 1 ? "normal" : az <= 2 ? "mild" : "marked";
       direction = severity === "normal" ? null : z < 0 ? "low" : "high";
     }
-    return { def, value, norm, z, severity, direction, missing, needsCalibration };
+    return { def, value, norm, z, severity, direction, missing, hidden, needsCalibration };
   });
 }
 
