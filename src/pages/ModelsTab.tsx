@@ -34,6 +34,7 @@ export function ModelsTab() {
   const scaleInfo = archScale(model);
   const scale = scaleInfo?.k ?? null;
   const persp = perspectiveCheck(model, arch);
+  const [showAll, setShowAll] = useState(false);
   const [showCaliper, setShowCaliper] = useState(Object.keys(model.manualWidths).length > 0);
   const pickImage = (id: string) =>
     updateVisit((v) => {
@@ -108,21 +109,25 @@ export function ModelsTab() {
     [model.calibration.p1, model.calibration.p2].forEach((p, i) => p && points.push({ key: `cal:${i + 1}`, pt: p, label: `${i + 1}`, color: "#f2c14e" }));
     if (model.calibration.p1 && model.calibration.p2) lines.push({ a: model.calibration.p1, b: model.calibration.p2, color: "#f2c14e" });
   }
-  for (const t of teeth) {
-    const p = model.points[t];
-    if (!p) continue;
-    const dim = mode !== "teeth";
-    if (p.m) points.push({ key: `t:${t}:m`, pt: p.m, label: dim ? undefined : `${t}m`, ai: unrev.has(t), color: dim ? "#8a939c" : undefined });
-    if (p.d) points.push({ key: `t:${t}:d`, pt: p.d, label: dim ? undefined : `${t}d`, ai: unrev.has(t), color: dim ? "#8a939c" : "#ff9f5e" });
-    if (p.m && p.d) lines.push({ a: p.m, b: p.d, color: unrev.has(t) ? "#c39bff" : "#ff6b5e", label: dim ? undefined : widths[t] ? `${widths[t]!.toFixed(1)}` : undefined });
+  // only the measurement being traced is drawn, unless "Tampilkan semua" is ticked
+  const shows = (m: Mode) => mode === m || showAll;
+  if (shows("teeth")) {
+    for (const t of teeth) {
+      const p = model.points[t];
+      if (!p) continue;
+      const dim = mode !== "teeth";
+      if (p.m) points.push({ key: `t:${t}:m`, pt: p.m, label: dim ? undefined : `${t}m`, ai: unrev.has(t), color: dim ? "#8a939c" : undefined });
+      if (p.d) points.push({ key: `t:${t}:d`, pt: p.d, label: dim ? undefined : `${t}d`, ai: unrev.has(t), color: dim ? "#8a939c" : "#ff9f5e" });
+      if (p.m && p.d) lines.push({ a: p.m, b: p.d, color: unrev.has(t) ? "#c39bff" : "#ff6b5e", label: dim ? undefined : widths[t] ? `${widths[t]!.toFixed(1)}` : undefined });
+    }
   }
-  if (model.perimeterPoints.length) {
+  if (shows("perimeter") && model.perimeterPoints.length) {
     polylines.push({ pts: catmullRom(model.perimeterPoints), color: "#f2c14e" });
     if (mode === "perimeter") model.perimeterPoints.forEach((p, i) => points.push({ key: `p:${i}`, pt: p, label: `${i + 1}`, color: "#f2c14e" }));
   }
   for (const k of ["canine", "premolar", "molar"] as WidthKind[]) {
     const w = model.widthPoints[k];
-    if (!w) continue;
+    if (!w || !shows(k)) continue;
     w.forEach((p, i) => p && points.push({ key: `w:${k}:${i}`, pt: p, label: mode === k ? `${k[0].toUpperCase()}${i + 1}` : undefined, color: "#7fd1ff" }));
     if (w[0] && w[1]) lines.push({ a: w[0], b: w[1], color: "#7fd1ff", dashed: true });
   }
@@ -197,11 +202,18 @@ export function ModelsTab() {
             }}
             selectedKey={mode === "teeth" ? `t:${cursor.tooth}:${cursor.side}` : null}
             hint={hint}
-            toolbar={MODES.map(([m, label]) => (
-              <button key={m} type="button" aria-pressed={mode === m} onClick={() => setMode(m)} style={mode === m ? { borderColor: "#5ec8d1" } : undefined}>
-                {label}
-              </button>
-            ))}
+            toolbar={
+              <>
+                {MODES.map(([m, label]) => (
+                  <button key={m} type="button" aria-pressed={mode === m} onClick={() => setMode(m)} style={mode === m ? { borderColor: "#5ec8d1" } : undefined}>
+                    {label}
+                  </button>
+                ))}
+                <label>
+                  <input type="checkbox" checked={showAll} onChange={(e) => setShowAll(e.target.checked)} /> Tampilkan semua
+                </label>
+              </>
+            }
           />
         ) : (
           <div className="viewer empty" style={{ overflow: "auto" }}>
