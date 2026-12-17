@@ -289,3 +289,16 @@ describe("occlusal photo scale", () => {
     expect(a.scaleSource.lower).toBe("estimate");
   });
 });
+
+describe("arch width", () => {
+  it("returns nothing, without throwing, while only the first point is placed", async () => {
+    const { archWidthMeasure } = await import("./derive");
+    const { emptyArch } = await import("./types");
+    const m = emptyArch();
+    m.calibration = { p1: { x: 0, y: 0 }, p2: { x: 100, y: 0 }, mm: 10 };
+    m.widthPoints.canine = [{ x: 10, y: 10 }] as unknown as [{ x: number; y: number }, { x: number; y: number }];
+    expect(archWidthMeasure(m, "canine")).toBeUndefined();
+    m.widthPoints.canine = [{ x: 10, y: 10 }, { x: 260, y: 10 }];
+    expect(archWidthMeasure(m, "canine")).toBeCloseTo(25);
+  });
+});

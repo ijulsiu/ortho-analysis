@@ -76,7 +76,8 @@ export function archWidthMeasure(model: ArchModel, kind: "canine" | "premolar" |
   if (manual != null && manual > 0) return manual;
   const scale = archScale(model)?.k ?? null;
   const pts = model.widthPoints[kind];
-  if (scale == null || !pts) return undefined;
+  // the first click stores one point; the width exists only once both are placed
+  if (scale == null || !pts?.[0] || !pts[1]) return undefined;
   return dist(pts[0], pts[1]) * scale;
 }
 
