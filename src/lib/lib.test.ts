@@ -1,0 +1,153 @@
+import { describe, expect, it } from "vitest";
+import { evaluate, mcnamaraExpected, type Landmarks } from "./ceph/analyses";
+import { archSpace, bolton, classifyDiscrepancy, headPlateCorrection, targetFMIA } from "./space";
+import { catmullRom, polylineLength, smoothCurveLength } from "./geometry";
+import { analyse } from "./derive";
+import { diagnose } from "./diagnosis";
+import { emptyVisit, type Patient } from "./types";
+
+const rad = (d: number) => (d * Math.PI) / 180;
+const fromN = (deg: number, r: number) => ({ x: 70 + Math.cos(rad(deg)) * r, y: Math.sin(rad(deg)) * r });
+
+/** Synthetic patient facing image-right with SN horizontal, SNA 82°, SNB 80°. */
+function synthetic(): Landmarks {
+  return {
+    S: { x: 0, y: 0 },
+    N: { x: 70, y: 0 },
+    A: fromN(98, 50),
+    B: fromN(100, 90),
+    Po: { x: -20, y: 20 },
+    Or: { x: 55, y: 20 },
+    Go: { x: -10, y: 100 },
+    Me: { x: 50, y: 130 },
+    LIT: { x: 60, y: 95 },
+    LIA: { x: 50, y: 120 },
+    OPm: { x: 20, y: 85 },
+    OPp: { x: 50, y: 85 },
+  };
+}
+
+describe("cephalometric measures", () => {
+  const res = evaluate({ lm: synthetic(), mmPerPx: 1, sex: "female", ageYears: 16 });
+  const v = Object.fromEntries(res.map((r) => [r.def.id, r.value]));
+
+  it("computes SNA, SNB and ANB", () => {
+    expect(v.SNA).toBeCloseTo(82, 5);
+    expect(v.SNB).toBeCloseTo(80, 5);
+    expect(v.ANB).toBeCloseTo(2, 5);
+  });
+
+  it("computes FMA, IMPA and FMIA that sum to 180", () => {
+    expect(v.FMA).toBeCloseTo(26.565, 2);
+    expect(v.IMPA).toBeCloseTo(85.24, 1);
+    expect(v.FMA! + v.IMPA! + v.FMIA!).toBeCloseTo(180, 5);
+  });
+
+  it("signs Wits positive when A projects ahead of B", () => {
+    const A = synthetic().A!;
+    const B = synthetic().B!;
+    expect(v.Wits).toBeCloseTo(A.x - B.x, 5);
+    expect(v.Wits!).toBeGreaterThan(0);
+  });
+
+  it("flags mm measures as needing calibration when no scale", () => {
+    const r = evaluate({ lm: synthetic(), mmPerPx: null, sex: "female", ageYears: 16 });
+    expect(r.find((x) => x.def.id === "Wits")!.needsCalibration).toBe(true);
+    expect(r.find((x) => x.def.id === "ANB")!.value).not.toBeNull();
+  });
+
+  it("mirrors correctly for a patient facing image-left", () => {
+    const lm = synthetic();
+    const mirrored: Landmarks = Object.fromEntries(Object.entries(lm).map(([k, p]) => [k, { x: -p!.x, y: p!.y }]));
+    const r = evaluate({ lm: mirrored, mmPerPx: 1, sex: "female", ageYears: 16 });
+    const mv = Object.fromEntries(r.map((x) => [x.def.id, x.value]));
+    for (const id of ["SNA", "ANB", "FMA", "IMPA", "Wits"]) expect(mv[id]).toBeCloseTo(v[id]!, 5);
+  });
+
+  it("interpolates McNamara norms", () => {
+    expect(mcnamaraExpected(90).coGn).toBeCloseTo(114.5);
+    expect(mcnamaraExpected(87.5).coGn).toBeCloseTo(110.5);
+  });
+});
+
+describe("space analysis", () => {
+  const widths: Record<number, number> = {
+    16: 10, 15: 7, 14: 7, 13: 8, 12: 6.5, 11: 8.5, 21: 8.5, 22: 6.5, 23: 8, 24: 7, 25: 7, 26: 10,
+    46: 11, 45: 7, 44: 7, 43: 7, 42: 6, 41: 5.4, 31: 5.4, 32: 6, 33: 7, 34: 7, 35: 7, 36: 11,
+  };
+
+  it("computes Bolton ratios", () => {
+    const b = bolton(widths);
+    expect(b.overall!.ratio).toBeCloseTo((86.8 / 94) * 100, 3);
+    expect(b.anterior!.ratio).toBeCloseTo((36.8 / 46) * 100, 3);
+    expect(b.anterior!.excessArch).toBe("lower");
+  });
+
+  it("computes arch discrepancy and severity", () => {
+    const s = archSpace("upper", { widths, archPerimeter: 68 });
+    expect(s.required).toBeCloseTo(74);
+    expect(s.archDiscrepancy).toBeCloseTo(-6);
+    expect(s.severity).toBe("moderate");
+  });
+
+  it("adds curve of Spee and Tweed correction to the lower arch", () => {
+    const s = archSpace("lower", { widths, archPerimeter: 64.8, speeLeft: 2, speeRight: 2 }, { FMA: 25, FMIA: 58 });
+    expect(s.items.map((i) => i.label)).toHaveLength(3);
+    expect(s.total).toBeCloseTo(0 - 2 - 8, 5);
+  });
+
+  it("uses Merrifield FMIA targets", () => {
+    expect(targetFMIA(25)).toBe(68);
+    expect(targetFMIA(32)).toBe(65);
+    expect(targetFMIA(18)).toBe(70);
+    expect(headPlateCorrection(25, 68)).toBeCloseTo(0);
+  });
+
+  it("classifies discrepancies", () => {
+    expect(classifyDiscrepancy(2)).toBe("spacing");
+    expect(classifyDiscrepancy(-2)).toBe("mild");
+    expect(classifyDiscrepancy(-6)).toBe("moderate");
+    expect(classifyDiscrepancy(-12)).toBe("severe");
+  });
+});
+
+describe("geometry", () => {
+  it("smooth curve length is close to polyline length on a straight line", () => {
+    const pts = [{ x: 0, y: 0 }, { x: 10, y: 0 }, { x: 20, y: 0 }];
+    expect(smoothCurveLength(pts)).toBeCloseTo(polylineLength(pts), 5);
+    expect(catmullRom(pts).at(-1)).toEqual({ x: 20, y: 0 });
+  });
+});
+
+describe("diagnosis", () => {
+  const patient: Patient = { id: "p", name: "Test", sex: "female", ageAtCreation: 16, createdAt: "2026-01-01" };
+
+  it("recommends extraction for severe crowding with protrusion", () => {
+    const visit = emptyVisit("v", "p", "Initial records", "T0");
+    visit.date = "2026-01-01";
+    visit.clinical = { molarRight: "I", molarLeft: "I", overjet: 4, overbite: 2 };
+    const w: Record<number, number> = {
+      16: 10, 15: 7, 14: 7, 13: 8, 12: 6.5, 11: 8.5, 21: 8.5, 22: 6.5, 23: 8, 24: 7, 25: 7, 26: 10,
+      46: 11, 45: 7, 44: 7, 43: 7, 42: 6, 41: 5.4, 31: 5.4, 32: 6, 33: 7, 34: 7, 35: 7, 36: 11,
+    };
+    for (const [t, v] of Object.entries(w)) {
+      const arch = Number(t) < 30 ? visit.models.upper : visit.models.lower;
+      arch.manualWidths[Number(t)] = v;
+    }
+    visit.models.upper.manualPerimeter = 62;
+    visit.models.lower.manualPerimeter = 54;
+    const a = analyse(patient, visit, { model: "x", normOverrides: {} });
+    const d = diagnose(patient, visit, a);
+    expect(a.upper.total).toBeCloseTo(-12);
+    expect(d.decision).toBe("extraction");
+    expect(d.options[0].teeth).toEqual([14, 24, 34, 44]);
+    expect(d.angle).toBe("Angle Class I");
+  });
+
+  it("reports insufficient data on an empty visit", () => {
+    const visit = emptyVisit("v", "p", "Initial records", "T0");
+    const d = diagnose(patient, visit, analyse(patient, visit, { model: "x", normOverrides: {} }));
+    expect(d.decision).toBe("insufficient data");
+    expect(d.dataGaps.length).toBeGreaterThan(3);
+  });
+});

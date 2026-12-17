@@ -1,0 +1,51 @@
+# Ortho Analysis
+
+A browser app for orthodontic records: cephalometric tracing, tooth size and space analysis, clinical exam, panoramic charting, a rule-based diagnosis with extraction suggestions, and progress tracking across visits.
+
+It is decision support. Every landmark, measurement and suggestion needs the treating orthodontist's review.
+
+## Run it
+
+```sh
+npm install
+npm run dev        # http://localhost:5173
+npm run build      # static site in dist/, open with any static host
+npm test
+```
+
+## Where the data lives
+
+Everything stays in the browser that opens the app (IndexedDB). Nothing is uploaded unless you use an AI feature. Use **Settings & backup** to export a JSON backup (images included) and to restore it on another machine. The backup does not contain the API key.
+
+## Workflow for one patient
+
+1. **New patient**: name, sex, date of birth (or age).
+2. **Records**: upload the cephalogram, panoramic, intraoral and extraoral photos. Set each image's type.
+3. **Cephalometric**: calibrate on the ruler (click two marks, type the distance), then place the 33 landmarks. The list shows which are missing; click a landmark to re-place it. Drag a point to adjust it, arrow keys nudge the selected point.
+4. **Tooth size & space**: on the occlusal photos (or with caliper values typed in), click mesial and distal contact points for 16 to 26 and 46 to 36, trace the arch perimeter, and add the curve of Spee depths. Typed caliper widths override photo widths.
+5. **Clinical exam** and **Panoramic**: molar and canine class, overjet, overbite, midlines, function, tooth status chart.
+6. **Diagnosis & plan**: skeletal class (ANB and Wits), vertical pattern, Angle class, space per arch, Bolton, extraction decision with the teeth to extract and anchorage advice. Print or save as PDF.
+7. **Progress**: add a visit per appointment. The tab logs wires and elastics, charts key measures over time, superimposes tracings on SN and compares photos side by side.
+
+## Analyses included
+
+Steiner, Downs, Tweed (FMA, IMPA, FMIA), McNamara, Wits, Jarabak and Björk, dental and soft tissue (E-line, nasolabial angle, soft tissue convexity). Space: arch length discrepancy, curve of Spee, incisor position (Tweed head plate for the lower arch, U1 to NA for the upper), Bolton overall and anterior, Pont's index.
+
+Default norms are published Caucasian values. Edit any mean and SD under **Settings & backup** to use norms for your population (for example Deutero-Malay values).
+
+## AI (optional)
+
+Add an Anthropic API key in **Settings & backup**. The key is stored in this browser only. AI can:
+
+- place cephalometric landmarks as a draft (shown purple until you review them),
+- find tooth contact points on occlusal photos,
+- read a panoramic radiograph and pre-fill the tooth chart,
+- read photos and pre-fill empty clinical fields,
+- write a case review from the computed values (sent without the patient's name).
+
+AI landmarking on a compressed photo of a radiograph is less accurate than manual tracing on the original image. Check every point.
+
+## Limits
+
+- Photo-based tooth widths carry perspective error. Use calipers or a scan for final numbers.
+- Extraction rules follow common textbook guidance (crowding severity, incisor position, lip profile, skeletal pattern). They do not replace a full treatment plan, growth prediction or a surgical consultation.

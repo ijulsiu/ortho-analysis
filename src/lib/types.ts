@@ -1,0 +1,220 @@
+import type { Pt } from "./geometry";
+import type { Norm, Sex } from "./ceph/analyses";
+import type { ToothStatus } from "./teeth";
+
+export type { Sex, Norm };
+
+export interface Patient {
+  id: string;
+  name: string;
+  sex: Sex;
+  dob?: string;
+  /** age in years when the record was created, used when the date of birth is unknown */
+  ageAtCreation?: number;
+  recordNo?: string;
+  chiefComplaint?: string;
+  medicalHistory?: string;
+  createdAt: string;
+}
+
+export type ImageKind =
+  | "ceph"
+  | "pano"
+  | "occlusal-upper"
+  | "occlusal-lower"
+  | "intraoral-front"
+  | "intraoral-right"
+  | "intraoral-left"
+  | "extraoral-front"
+  | "extraoral-smile"
+  | "extraoral-profile"
+  | "extraoral-45"
+  | "other";
+
+export const IMAGE_KIND_LABEL: Record<ImageKind, string> = {
+  ceph: "Lateral cephalogram",
+  pano: "Panoramic",
+  "occlusal-upper": "Upper occlusal",
+  "occlusal-lower": "Lower occlusal",
+  "intraoral-front": "Intraoral frontal",
+  "intraoral-right": "Intraoral right",
+  "intraoral-left": "Intraoral left",
+  "extraoral-front": "Extraoral frontal",
+  "extraoral-smile": "Extraoral smile",
+  "extraoral-profile": "Extraoral profile",
+  "extraoral-45": "Extraoral 45°",
+  other: "Other",
+};
+
+export interface ImageRef {
+  id: string;
+  kind: ImageKind;
+  name: string;
+  width: number;
+  height: number;
+  addedAt: string;
+}
+
+export interface Calibration {
+  p1?: Pt;
+  p2?: Pt;
+  /** real distance between p1 and p2, mm */
+  mm?: number;
+  /** radiographic magnification to remove, percent. Leave 0 when the ruler sits in the midsagittal plane. */
+  magnificationPct?: number;
+}
+
+export type CVMStage = "CS1" | "CS2" | "CS3" | "CS4" | "CS5" | "CS6";
+
+export interface CephTracing {
+  imageId?: string;
+  landmarks: Record<string, Pt>;
+  /** landmarks placed by AI and not yet reviewed */
+  aiUnreviewed: string[];
+  calibration: Calibration;
+  cvm?: CVMStage;
+}
+
+export interface ToothPoints {
+  m?: Pt;
+  d?: Pt;
+}
+
+export interface ArchModel {
+  imageId?: string;
+  calibration: Calibration;
+  points: Record<number, ToothPoints>;
+  /** caliper widths typed in by hand, override photo measurement */
+  manualWidths: Record<number, number>;
+  perimeterPoints: Pt[];
+  manualPerimeter?: number;
+  widthPoints: Partial<Record<"canine" | "premolar" | "molar", [Pt, Pt]>>;
+  manualArchWidths: Partial<Record<"canine" | "premolar" | "molar", number>>;
+  speeLeft?: number;
+  speeRight?: number;
+  aiUnreviewed: number[];
+}
+
+export type MolarClass = "I" | "II-half" | "II-full" | "III-half" | "III-full";
+
+export const MOLAR_CLASS_LABEL: Record<MolarClass, string> = {
+  I: "Class I",
+  "II-half": "Class II, end-on (½ unit)",
+  "II-full": "Class II, full unit",
+  "III-half": "Class III, ½ unit",
+  "III-full": "Class III, full unit",
+};
+
+export interface Clinical {
+  molarRight?: MolarClass;
+  molarLeft?: MolarClass;
+  canineRight?: MolarClass;
+  canineLeft?: MolarClass;
+  overjet?: number;
+  overbite?: number;
+  /** upper dental midline relative to facial midline, mm; positive = shifted to patient's right */
+  upperMidline?: number;
+  /** lower dental midline relative to upper, mm; positive = shifted to patient's right */
+  lowerMidline?: number;
+  anteriorCrossbite?: boolean;
+  posteriorCrossbiteRight?: boolean;
+  posteriorCrossbiteLeft?: boolean;
+  scissorBite?: boolean;
+  crossbiteTeeth?: string;
+  profile?: "convex" | "straight" | "concave";
+  facialSymmetry?: "symmetric" | "mild asymmetry" | "marked asymmetry";
+  lipCompetence?: "competent" | "potentially competent" | "incompetent";
+  smileLine?: "low" | "average" | "high";
+  habits?: string;
+  tmj?: string;
+  oralHygiene?: "good" | "fair" | "poor";
+  notes?: string;
+}
+
+export interface Pano {
+  teeth: Record<number, ToothStatus>;
+  findings: string;
+}
+
+export interface TreatmentLog {
+  appliance?: string;
+  upperWire?: string;
+  lowerWire?: string;
+  elastics?: string;
+  procedures?: string;
+  nextVisit?: string;
+  notes?: string;
+}
+
+export type VisitStage = "Initial records" | "Progress" | "Debond" | "Retention";
+
+export interface Visit {
+  id: string;
+  patientId: string;
+  date: string;
+  stage: VisitStage;
+  label: string;
+  images: ImageRef[];
+  ceph: CephTracing;
+  models: { upper: ArchModel; lower: ArchModel };
+  clinical: Clinical;
+  pano: Pano;
+  log: TreatmentLog;
+  aiReport?: { text: string; createdAt: string; model: string };
+}
+
+export interface Settings {
+  model: string;
+  normOverrides: Record<string, Norm>;
+}
+
+export interface AppData {
+  version: 1;
+  patients: Patient[];
+  visits: Visit[];
+  settings: Settings;
+}
+
+export function emptyArch(): ArchModel {
+  return {
+    calibration: {},
+    points: {},
+    manualWidths: {},
+    perimeterPoints: [],
+    widthPoints: {},
+    manualArchWidths: {},
+    aiUnreviewed: [],
+  };
+}
+
+export function emptyVisit(id: string, patientId: string, stage: VisitStage, label: string): Visit {
+  return {
+    id,
+    patientId,
+    date: new Date().toISOString().slice(0, 10),
+    stage,
+    label,
+    images: [],
+    ceph: { landmarks: {}, aiUnreviewed: [], calibration: {} },
+    models: { upper: emptyArch(), lower: emptyArch() },
+    clinical: {},
+    pano: { teeth: {}, findings: "" },
+    log: {},
+  };
+}
+
+const YEAR_MS = 365.25 * 24 * 3600 * 1000;
+
+export function ageAt(patient: Pick<Patient, "dob" | "ageAtCreation" | "createdAt">, date: string): number | null {
+  const d = new Date(date);
+  if (Number.isNaN(d.getTime())) return null;
+  if (patient.dob) {
+    const b = new Date(patient.dob);
+    if (!Number.isNaN(b.getTime())) return (d.getTime() - b.getTime()) / YEAR_MS;
+  }
+  if (patient.ageAtCreation != null) {
+    const c = new Date(patient.createdAt);
+    return patient.ageAtCreation + Math.max(0, (d.getTime() - c.getTime()) / YEAR_MS);
+  }
+  return null;
+}
