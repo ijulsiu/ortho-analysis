@@ -34,6 +34,11 @@ interface Props {
   hint?: ReactNode;
   /** small schematic of where the current point goes, shown above the hint */
   guide?: ReactNode;
+  /** removes the last placed point; the button and Ctrl+Z / Cmd+Z appear when this is given */
+  onUndo?: () => void;
+  canUndo?: boolean;
+  /** what the next undo removes, shown in the button tooltip */
+  undoLabel?: string;
   /** tracing mode buttons, shown in a strip above the image so they do not cover it */
   modes?: ReactNode;
   toolbar?: ReactNode;
@@ -61,6 +66,9 @@ export function ImageCanvas({
   onSelectPoint,
   hint,
   guide,
+  onUndo,
+  canUndo,
+  undoLabel,
   modes,
   toolbar,
   viewerHeight,
@@ -129,6 +137,20 @@ export function ImageCanvas({
     s.addEventListener("wheel", onWheel, { passive: false });
     return () => s.removeEventListener("wheel", onWheel);
   });
+
+  useEffect(() => {
+    if (!onUndo) return;
+    const onKey = (e: KeyboardEvent) => {
+      if (!(e.ctrlKey || e.metaKey) || e.shiftKey || e.key.toLowerCase() !== "z") return;
+      // leave Ctrl+Z to text fields, where it undoes typing
+      const t = e.target as HTMLElement | null;
+      if (t && (t.closest("input, textarea, select") || t.isContentEditable)) return;
+      e.preventDefault();
+      if (canUndo) onUndo();
+    };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, [onUndo, canUndo]);
 
   const k = vb.w / Math.max(size.w, 1);
   const r = 5 * k;
@@ -288,6 +310,17 @@ export function ImageCanvas({
           <button type="button" onClick={() => zoomAt(1 / 1.25, vb.x + vb.w / 2, vb.y + vb.h / 2)} aria-label="Perbesar">+</button>
           <button type="button" onClick={() => zoomAt(1.25, vb.x + vb.w / 2, vb.y + vb.h / 2)} aria-label="Perkecil">−</button>
           <button type="button" onClick={fit}>Pas layar</button>
+          {onUndo && (
+            <button
+              type="button"
+              onClick={onUndo}
+              disabled={!canUndo}
+              aria-keyshortcuts="Control+Z Meta+Z"
+              title={canUndo ? `Hapus titik terakhir${undoLabel ? ` (${undoLabel})` : ""}. Pintasan: Ctrl+Z` : "Belum ada titik yang bisa dibatalkan"}
+            >
+              Batalkan titik
+            </button>
+          )}
           <label>
             Kecerahan
             <input type="range" min={40} max={200} value={brightness} onChange={(e) => setBrightness(+e.target.value)} />

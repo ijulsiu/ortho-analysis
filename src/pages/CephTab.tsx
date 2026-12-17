@@ -1,4 +1,4 @@
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { ImageCanvas, type CanvasLine, type CanvasPoint } from "../components/ImageCanvas";
 import { MeasureTable } from "../components/MeasureTable";
 import { CvmGuide } from "../components/CvmGuide";
@@ -10,7 +10,7 @@ import { LANDMARKS, LANDMARK_BY_ID, LANDMARK_GROUP_LABEL, TRACING_LINES, type La
 import { analyse, mmPerPx } from "../lib/derive";
 import { dist } from "../lib/geometry";
 import { getImage } from "../lib/storage";
-import type { CVMStage } from "../lib/types";
+import type { CVMStage, Visit } from "../lib/types";
 
 const CVM: [CVMStage, string][] = [
   ["CS1", "Tepi bawah C2–C4 datar; C3, C4 trapesium. Puncak dalam ≥2 tahun."],
@@ -35,9 +35,23 @@ export function CephTab() {
   const [replaceAll, setReplaceAll] = useState(false);
   const ai = useTask();
   const hover = useHoverGuide();
+  /** points placed in this session, newest last; each entry puts back what was there before */
+  const [undo, setUndo] = useState<{ label: string; restore: (v: Visit) => void; select?: string }[]>([]);
   const analysis = useMemo(() => analyse(patient, visit, settings), [patient, visit, settings]);
   const scale = mmPerPx(ceph.calibration);
   const unreviewed = new Set(ceph.aiUnreviewed);
+  // undo entries belong to one visit and one image
+  useEffect(() => setUndo([]), [visit.id, img?.id]);
+  const undoLast = () => {
+    const last = undo[undo.length - 1];
+    if (!last) return;
+    setUndo(undo.slice(0, -1));
+    updateVisit(last.restore);
+    if (last.select) {
+      setMode("trace");
+      setCurrent(last.select);
+    }
+  };
 
   if (!img) {
     return (
@@ -81,6 +95,8 @@ export function CephTab() {
 
   const onPick = (pt: { x: number; y: number }) => {
     if (mode === "calibrate") {
+      const prev = structuredClone(ceph.calibration);
+      setUndo((u) => [...u, { label: "kalibrasi", restore: (v) => void (v.ceph.calibration = prev) }]);
       updateVisit((v) => {
         const c = v.ceph.calibration;
         if (!c.p1 || (c.p1 && c.p2)) {
@@ -92,6 +108,20 @@ export function CephTab() {
     }
     if (!current) return;
     const id = current;
+    const prev = ceph.landmarks[id];
+    const wasAi = ceph.aiUnreviewed.includes(id);
+    setUndo((u) => [
+      ...u,
+      {
+        label: id,
+        select: id,
+        restore: (v) => {
+          if (prev) v.ceph.landmarks[id] = prev;
+          else delete v.ceph.landmarks[id];
+          if (wasAi && !v.ceph.aiUnreviewed.includes(id)) v.ceph.aiUnreviewed.push(id);
+        },
+      },
+    ]);
     updateVisit((v) => {
       v.ceph.landmarks[id] = pt;
       v.ceph.aiUnreviewed = v.ceph.aiUnreviewed.filter((x) => x !== id);
@@ -169,6 +199,9 @@ export function CephTab() {
         }
         hint={hint}
         guide={mode === "trace" && current ? <CephDiagram id={current} /> : undefined}
+        onUndo={undoLast}
+        canUndo={undo.length > 0}
+        undoLabel={undo[undo.length - 1]?.label}
         modes={
           <>
             <button type="button" aria-pressed={mode === "trace"} onClick={() => setMode("trace")}>

@@ -1,4 +1,4 @@
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { ImageCanvas, type CanvasLine, type CanvasPoint } from "../components/ImageCanvas";
 import { SpaceSummary } from "../components/SpaceSummary";
 import { useStore, useTask } from "../hooks";
@@ -36,6 +36,19 @@ export function ModelsTab() {
   const scale = scaleInfo?.k ?? null;
   const persp = perspectiveCheck(model, arch);
   const [showAll, setShowAll] = useState(false);
+  /** points placed in this session, per arch, newest last; each entry puts back what was there before */
+  type UndoEntry = { label: string; mode: Mode; restore: (m: ArchModel) => void; cursor?: { tooth: number; side: "m" | "d" } };
+  const [undo, setUndo] = useState<Record<Arch, UndoEntry[]>>({ upper: [], lower: [] });
+  useEffect(() => setUndo({ upper: [], lower: [] }), [visit.id]);
+  const pushUndo = (e: UndoEntry) => setUndo((u) => ({ ...u, [arch]: [...u[arch], e] }));
+  const undoLast = () => {
+    const last = undo[arch][undo[arch].length - 1];
+    if (!last) return;
+    setUndo((u) => ({ ...u, [arch]: u[arch].slice(0, -1) }));
+    upd(last.restore);
+    setMode(last.mode);
+    if (last.cursor) setCursor(last.cursor);
+  };
   const [showCaliper, setShowCaliper] = useState(Object.keys(model.manualWidths).length > 0);
   const traced = Object.keys(model.points).length > 0 || model.perimeterPoints.length > 0 || Object.keys(model.widthPoints).length > 0 || !!model.calibration.p1;
   const pickImage = (id: string) => {
@@ -52,6 +65,7 @@ export function ModelsTab() {
         m.aiUnreviewed = [];
       }
       m.imageId = id;
+      if (reset) setUndo((u) => ({ ...u, [arch]: [] }));
       const im = v.images.find((i) => i.id === id);
       if (im && !archKinds.includes(im.kind)) im.kind = occlusalKind;
     });
@@ -75,6 +89,8 @@ export function ModelsTab() {
 
   const onPick = (pt: Pt) => {
     if (mode === "calibrate") {
+      const prev = structuredClone(model.calibration);
+      pushUndo({ label: "kalibrasi", mode, restore: (m) => void (m.calibration = prev) });
       upd((m) => {
         if (!m.calibration.p1 || m.calibration.p2) {
           m.calibration.p1 = pt;
@@ -83,15 +99,41 @@ export function ModelsTab() {
       });
     } else if (mode === "teeth") {
       const { tooth, side } = cursor;
+      const prev = model.points[tooth]?.[side];
+      const wasAi = model.aiUnreviewed.includes(tooth);
+      pushUndo({
+        label: `${tooth} ${side === "m" ? "mesial" : "distal"}`,
+        mode,
+        cursor: { tooth, side },
+        restore: (m) => {
+          const p = { ...m.points[tooth] };
+          if (prev) p[side] = prev;
+          else delete p[side];
+          if (p.m || p.d) m.points[tooth] = p;
+          else delete m.points[tooth];
+          if (wasAi && !m.aiUnreviewed.includes(tooth)) m.aiUnreviewed.push(tooth);
+        },
+      });
       upd((m) => {
         m.points[tooth] = { ...m.points[tooth], [side]: pt };
         m.aiUnreviewed = m.aiUnreviewed.filter((t) => t !== tooth);
       });
       advance(tooth, side);
     } else if (mode === "perimeter") {
+      const n = model.perimeterPoints.length;
+      pushUndo({ label: `perimeter ${n + 1}`, mode, restore: (m) => void (m.perimeterPoints = m.perimeterPoints.slice(0, n)) });
       upd((m) => void m.perimeterPoints.push(pt));
     } else {
       const k = mode;
+      const prev = model.widthPoints[k] ? (structuredClone(model.widthPoints[k]) as [Pt, Pt]) : undefined;
+      pushUndo({
+        label: MODES.find(([x]) => x === k)![1],
+        mode,
+        restore: (m) => {
+          if (prev) m.widthPoints[k] = prev;
+          else delete m.widthPoints[k];
+        },
+      });
       upd((m) => {
         const cur = m.widthPoints[k];
         m.widthPoints[k] = !cur || cur.length === 2 ? ([pt] as unknown as [Pt, Pt]) : [cur[0], pt];
@@ -221,6 +263,9 @@ export function ModelsTab() {
             }}
             selectedKey={mode === "teeth" ? `t:${cursor.tooth}:${cursor.side}` : null}
             hint={hint}
+            onUndo={undoLast}
+            canUndo={undo[arch].length > 0}
+            undoLabel={undo[arch][undo[arch].length - 1]?.label}
             guide={<ArchDiagram arch={arch} target={target} />}
             modes={
               <>
@@ -409,7 +454,7 @@ export function ModelsTab() {
               {model.perimeterPoints.length > 0 && (
                 <>
                   {" "}
-                  <button type="button" className="link" onClick={() => upd((m) => void m.perimeterPoints.pop())}>Batalkan titik</button>
+                  <button type="button" className="link" onClick={() => upd((m) => void m.perimeterPoints.pop())}>Hapus titik perimeter terakhir</button>
                   <button type="button" className="link danger" onClick={() => upd((m) => void (m.perimeterPoints = []))}>Hapus</button>
                 </>
               )}
