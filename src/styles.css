@@ -102,7 +102,10 @@ label.check { display: inline-flex; align-items: center; gap: 6px; }
 .viewer .toolbar button, .viewer .toolbar label { background: rgba(18, 20, 23, .85); color: #e8ebee; border-color: #3a4048; font-size: 12px; min-height: 28px; padding: 3px 8px; }
 .viewer .toolbar label { display: inline-flex; gap: 4px; align-items: center; border: 1px solid #3a4048; border-radius: var(--radius); }
 .viewer .toolbar input[type="range"] { width: 70px; min-height: 0; padding: 0; }
-.viewer .hint { position: absolute; bottom: 8px; left: 8px; right: 8px; color: #e8ebee; background: rgba(18, 20, 23, .85); padding: 6px 10px; border-radius: var(--radius); font-size: 12px; pointer-events: none; }
+.viewer .foot { position: absolute; bottom: 8px; left: 8px; right: 8px; display: flex; flex-direction: column; align-items: flex-end; gap: 6px; pointer-events: none; }
+.viewer .viewer-guide { width: 190px; border: 1px solid #3a4048; border-radius: var(--radius); overflow: hidden; background: var(--viewer); }
+.viewer .viewer-guide svg { width: 100%; height: auto; display: block; }
+.viewer .hint { align-self: stretch; color: #e8ebee; background: rgba(18, 20, 23, .85); padding: 6px 10px; border-radius: var(--radius); font-size: 12px; pointer-events: none; }
 .viewer.empty { display: grid; place-items: center; color: #c5cbd1; padding: 24px; text-align: center; }
 
 .lmlist { list-style: none; margin: 0; padding: 0; }
@@ -187,3 +190,12 @@ tr.marked td.v { color: var(--bad); font-weight: 600; }
 .thumb-pick img { width: 100%; aspect-ratio: 1; object-fit: cover; border-radius: 4px; }
 .thumb-pick .muted { color: #b5bdc4; }
 .thumb-pick:hover, .thumb-pick:focus-visible { border-color: #5ec8d1; }
+
+/* Point guide: one card, one schematic. The popover floats over the workspace, so it is the
+   only element here that carries a shadow. */
+.guide-card { display: flex; flex-direction: column; gap: 6px; font-size: 13px; line-height: 1.45; }
+.guide-card p { margin: 0; }
+.guide-title { font-weight: 700; font-size: 14px; }
+.guide-diagram { width: 100%; height: auto; display: block; border-radius: 4px; }
+.guide-popover { position: fixed; z-index: 50; width: 280px; background: var(--panel); border: 1px solid var(--line); border-radius: var(--radius); padding: 10px; box-shadow: 0 6px 24px rgba(16, 24, 32, .18); pointer-events: none; }
+.guide-inline { border-top: 1px solid var(--line); padding-top: 10px; }

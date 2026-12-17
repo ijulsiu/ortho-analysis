@@ -3,6 +3,7 @@ import { ImageCanvas, type CanvasLine, type CanvasPoint } from "../components/Im
 import { SpaceSummary } from "../components/SpaceSummary";
 import { useStore, useTask } from "../hooks";
 import { PhotoChoice } from "../components/PhotoChoice";
+import { ArchDiagram, ArchGuideCard, type ArchTarget, archGuideText, useHoverGuide } from "../components/PointGuide";
 import { aiErrorMessage, aiToothPoints } from "../lib/ai";
 import { analyse, archPerimeter, archScale, archWidthMeasure, archWidths, perspectiveCheck } from "../lib/derive";
 import { catmullRom, dist, type Pt } from "../lib/geometry";
@@ -13,11 +14,6 @@ import { IMAGE_KIND_LABEL, type ArchModel } from "../lib/types";
 type Mode = "calibrate" | "teeth" | "perimeter" | "canine" | "premolar" | "molar";
 type WidthKind = "canine" | "premolar" | "molar";
 
-const WIDTH_HINT: Record<WidthKind, string> = {
-  canine: "Lebar interkaninus: klik ujung tonjol kaninus kanan lalu kiri.",
-  premolar: "Lebar interpremolar (Pont): RA, pit distal premolar pertama; RB, titik kontak premolar pertama dan kedua.",
-  molar: "Lebar intermolar (Pont): RA, pit mesial molar pertama; RB, ujung tonjol distobukal molar pertama.",
-};
 
 export function ModelsTab() {
   const { visit, patient, settings, updateVisit, apiKey } = useStore();
@@ -25,6 +21,7 @@ export function ModelsTab() {
   const [mode, setMode] = useState<Mode>("teeth");
   const [cursor, setCursor] = useState<{ tooth: number; side: "m" | "d" }>({ tooth: MOLAR_TO_MOLAR.upper[0], side: "m" });
   const ai = useTask();
+  const hover = useHoverGuide();
   const model = visit.models[arch];
   const teeth = MOLAR_TO_MOLAR[arch];
   const occlusalKind = arch === "upper" ? "occlusal-upper" : "occlusal-lower";
@@ -132,14 +129,19 @@ export function ModelsTab() {
     if (w[0] && w[1]) lines.push({ a: w[0], b: w[1], color: "#7fd1ff", dashed: true });
   }
 
+  const target: ArchTarget = mode === "teeth" ? { kind: "tooth", tooth: cursor.tooth, side: cursor.side } : { kind: mode };
+  const guideText = archGuideText(arch, target);
   const hint =
-    mode === "calibrate"
-      ? "Klik dua tanda penggaris yang diletakkan setinggi bidang oklusal, lalu isi jaraknya."
-      : mode === "teeth"
-        ? `${cursor.tooth} ${toothName(cursor.tooth)}: klik titik kontak ${cursor.side === "m" ? "mesial" : "distal"} (diameter mesiodistal terlebar).`
-        : mode === "perimeter"
-          ? "Perimeter lengkung: klik dari kontak mesial molar pertama kanan mengikuti garis lengkung ideal (melewati titik kontak gigi yang tersusun baik, atau puncak alveolar) sampai kontak mesial molar pertama kiri."
-          : WIDTH_HINT[mode];
+    mode === "teeth" ? (
+      <>
+        <b>{cursor.tooth}</b> {toothName(cursor.tooth)}: klik titik kontak <b>{cursor.side === "m" ? "mesial" : "distal"}</b>{" "}
+        {cursor.side === "m" ? "(sisi yang menghadap garis tengah)" : "(sisi yang menghadap ke belakang)"}, pada diameter mesiodistal terlebar.
+      </>
+    ) : (
+      <>
+        <b>{guideText.title}</b>: {guideText.what} {guideText.how}
+      </>
+    );
 
   const runAi = () =>
     ai.run(async () => {
@@ -202,10 +204,17 @@ export function ModelsTab() {
             }}
             selectedKey={mode === "teeth" ? `t:${cursor.tooth}:${cursor.side}` : null}
             hint={hint}
+            guide={<ArchDiagram arch={arch} target={target} />}
             toolbar={
               <>
                 {MODES.map(([m, label]) => (
-                  <button key={m} type="button" aria-pressed={mode === m} onClick={() => setMode(m)} style={mode === m ? { borderColor: "#5ec8d1" } : undefined}>
+                  <button
+                    key={m}
+                    type="button"
+                    aria-pressed={mode === m}
+                    onClick={() => setMode(m)}
+                    {...hover.bind(() => <ArchGuideCard arch={arch} target={m === "teeth" ? { kind: "tooth", tooth: cursor.tooth, side: cursor.side } : { kind: m }} />)}
+                    style={mode === m ? { borderColor: "#5ec8d1" } : undefined}>
                     {label}
                   </button>
                 ))}
@@ -306,7 +315,7 @@ export function ModelsTab() {
                   return (
                     <tr key={t} className={cursor.tooth === t && mode === "teeth" ? "mild" : ""}>
                       <td>
-                        <button type="button" className="link" onClick={() => { setMode("teeth"); setCursor({ tooth: t, side: "m" }); }} title={toothName(t)}>{t}</button>
+                        <button type="button" className="link" onClick={() => { setMode("teeth"); setCursor({ tooth: t, side: "m" }); }} aria-label={`${t} ${toothName(t)}`} {...hover.bind(() => <ArchGuideCard arch={arch} target={{ kind: "tooth", tooth: t, side: "m" }} />)}>{t}</button>
                         {unrev.has(t) && <span className="tag ai">AI</span>}
                       </td>
                       <td className="r num">{photo != null ? photo.toFixed(1) : p?.m && p?.d ? <span className="small muted">perlu skala</span> : "–"}</td>
@@ -357,7 +366,7 @@ export function ModelsTab() {
 
           <section className="panel stack">
             <h3>Perimeter dan lebar lengkung</h3>
-            <p className="small">
+            <p className="small" {...hover.bind(() => <ArchGuideCard arch={arch} target={{ kind: "perimeter" }} />)}>
               Perimeter terukur: <b className="num">{perimeter != null ? `${perimeter.toFixed(1)} mm` : "belum diukur"}</b>
               {model.perimeterPoints.length > 0 && (
                 <>
@@ -373,7 +382,7 @@ export function ModelsTab() {
             </label>
             <div className="formgrid">
               {(["canine", "premolar", "molar"] as WidthKind[]).map((k) => (
-                <label key={k} className="field">
+                <label key={k} className="field" {...hover.bind(() => <ArchGuideCard arch={arch} target={{ kind: k }} />)}>
                   <span>{k === "canine" ? "Lebar interkaninus 3–3" : k === "premolar" ? "Lebar interpremolar 4–4" : "Lebar intermolar 6–6"} (mm, transversal)</span>
                   <input
                     type="number"
@@ -405,6 +414,7 @@ export function ModelsTab() {
           </section>
         </div>
       </div>
+      {hover.popover}
     </div>
   );
 }

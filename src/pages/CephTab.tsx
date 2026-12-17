@@ -3,6 +3,7 @@ import { ImageCanvas, type CanvasLine, type CanvasPoint } from "../components/Im
 import { MeasureTable } from "../components/MeasureTable";
 import { CvmGuide } from "../components/CvmGuide";
 import { PhotoChoice } from "../components/PhotoChoice";
+import { CephDiagram, CephGuideCard, cephGuideText, useHoverGuide } from "../components/PointGuide";
 import { useStore, useTask } from "../hooks";
 import { aiCephLandmarks, aiErrorMessage } from "../lib/ai";
 import { LANDMARKS, LANDMARK_BY_ID, LANDMARK_GROUP_LABEL, TRACING_LINES, type LandmarkGroup } from "../lib/ceph/landmarks";
@@ -33,6 +34,7 @@ export function CephTab() {
   const [current, setCurrent] = useState<string | null>(firstMissing);
   const [replaceAll, setReplaceAll] = useState(false);
   const ai = useTask();
+  const hover = useHoverGuide();
   const analysis = useMemo(() => analyse(patient, visit, settings), [patient, visit, settings]);
   const scale = mmPerPx(ceph.calibration);
   const unreviewed = new Set(ceph.aiUnreviewed);
@@ -139,6 +141,7 @@ export function CephTab() {
         ? (
             <>
               <b>{current}</b> · {LANDMARK_BY_ID[current].name}: {LANDMARK_BY_ID[current].hint}
+              {cephGuideText(current).how && <> <b>Cara:</b> {cephGuideText(current).how}</>}
             </>
           )
         : "Semua titik sudah ditempatkan. Seret titik untuk menyesuaikan, atau pilih di daftar lalu pakai tombol panah.";
@@ -165,6 +168,7 @@ export function CephTab() {
           })
         }
         hint={hint}
+        guide={mode === "trace" && current ? <CephDiagram id={current} /> : undefined}
         toolbar={
           <>
             <button type="button" aria-pressed={mode === "trace"} onClick={() => setMode("trace")} style={mode === "trace" ? { borderColor: "#5ec8d1" } : undefined}>
@@ -250,7 +254,7 @@ export function CephTab() {
                   const set = !!ceph.landmarks[l.id];
                   return (
                     <li key={l.id}>
-                      <button type="button" aria-current={current === l.id} onClick={() => { setMode("trace"); setCurrent(l.id); }} title={l.hint}>
+                      <button type="button" aria-current={current === l.id} onClick={() => { setMode("trace"); setCurrent(l.id); }} {...hover.bind(() => <CephGuideCard id={l.id} />)}>
                         <b>{l.id}</b>
                         <span>{l.name}</span>
                         <span className={`dot ${set ? (unreviewed.has(l.id) ? "ai" : "set") : ""}`} aria-label={set ? "sudah ditempatkan" : "belum ditempatkan"} />
@@ -289,6 +293,7 @@ export function CephTab() {
           <MeasureTable results={analysis.ceph} compact />
         </section>
       </div>
+      {hover.popover}
     </div>
   );
 }

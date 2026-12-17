@@ -32,6 +32,8 @@ interface Props {
   onMovePoint?: (key: string, pt: Pt) => void;
   onSelectPoint?: (key: string) => void;
   hint?: ReactNode;
+  /** small schematic of where the current point goes, shown above the hint */
+  guide?: ReactNode;
   toolbar?: ReactNode;
   /** CSS height of the viewer, defaults to filling the window */
   viewerHeight?: string;
@@ -56,6 +58,7 @@ export function ImageCanvas({
   onMovePoint,
   onSelectPoint,
   hint,
+  guide,
   toolbar,
   viewerHeight,
 }: Props) {
@@ -68,6 +71,7 @@ export function ImageCanvas({
   const [contrast, setContrast] = useState(100);
   const [invert, setInvert] = useState(false);
   const [labels, setLabels] = useState(true);
+  const [showGuide, setShowGuide] = useState(true);
   const drag = useRef<{ mode: "pan" | "point"; key?: string; sx: number; sy: number; vb: VB; moved: boolean } | null>(null);
 
   const fit = useCallback(() => {
@@ -289,9 +293,19 @@ export function ImageCanvas({
         <label>
           <input type="checkbox" checked={labels} onChange={(e) => setLabels(e.target.checked)} /> Label
         </label>
+        {guide && (
+          <label>
+            <input type="checkbox" checked={showGuide} onChange={(e) => setShowGuide(e.target.checked)} /> Panduan
+          </label>
+        )}
         {toolbar}
       </div>
-      {hint && <div className="hint">{hint}</div>}
+      {(hint || (guide && showGuide)) && (
+        <div className="foot">
+          {guide && showGuide && <div className="viewer-guide">{guide}</div>}
+          {hint && <div className="hint">{hint}</div>}
+        </div>
+      )}
     </div>
   );
 }
