@@ -222,7 +222,7 @@ export function ModelsTab() {
             selectedKey={mode === "teeth" ? `t:${cursor.tooth}:${cursor.side}` : null}
             hint={hint}
             guide={<ArchDiagram arch={arch} target={target} />}
-            toolbar={
+            modes={
               <>
                 {MODES.map(([m, label]) => (
                   <button
@@ -231,14 +231,16 @@ export function ModelsTab() {
                     aria-pressed={mode === m}
                     onClick={() => setMode(m)}
                     {...hover.bind(() => <ArchGuideCard arch={arch} target={m === "teeth" ? { kind: "tooth", tooth: cursor.tooth, side: cursor.side } : { kind: m }} />)}
-                    style={mode === m ? { borderColor: "#5ec8d1" } : undefined}>
+                  >
                     {label}
                   </button>
                 ))}
-                <label>
-                  <input type="checkbox" checked={showAll} onChange={(e) => setShowAll(e.target.checked)} /> Tampilkan semua
-                </label>
               </>
+            }
+            toolbar={
+              <label>
+                <input type="checkbox" checked={showAll} onChange={(e) => setShowAll(e.target.checked)} /> Tampilkan semua
+              </label>
             }
           />
         ) : (

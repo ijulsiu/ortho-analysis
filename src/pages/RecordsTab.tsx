@@ -147,7 +147,7 @@ export function RecordsTab() {
               ))}
             </select>
           </label>
-          <label className="btn primary" style={{ alignSelf: "flex-end", background: "var(--accent)", color: "#fff" }}>
+          <label className="btn primary" style={{ alignSelf: "flex-end" }}>
             {uploading ? "Menambahkan…" : "Pilih gambar"}
             <input type="file" accept="image/*" multiple hidden disabled={uploading} onChange={(e) => onFiles(e.target.files)} />
           </label>

@@ -162,7 +162,7 @@ const T = {
 
 function Photo({ id, alt }: { id?: string; alt: string }) {
   const url = useImageUrl(id);
-  return url ? <img src={url} alt={alt} style={{ width: "100%", maxHeight: 220, objectFit: "contain", borderRadius: 6, background: "#f4f5f6" }} /> : null;
+  return url ? <img src={url} alt={alt} style={{ width: "100%", maxHeight: 220, objectFit: "contain", borderRadius: 6, background: "var(--bg)" }} /> : null;
 }
 
 export function PatientSummary({ patient, visit, a, d, lang }: { patient: Patient; visit: Visit; a: Analysis; d: Diagnosis; lang: Lang }) {

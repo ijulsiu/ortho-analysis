@@ -169,12 +169,12 @@ export function CephTab() {
         }
         hint={hint}
         guide={mode === "trace" && current ? <CephDiagram id={current} /> : undefined}
-        toolbar={
+        modes={
           <>
-            <button type="button" aria-pressed={mode === "trace"} onClick={() => setMode("trace")} style={mode === "trace" ? { borderColor: "#5ec8d1" } : undefined}>
-              Tracing
+            <button type="button" aria-pressed={mode === "trace"} onClick={() => setMode("trace")}>
+              Tracing titik
             </button>
-            <button type="button" aria-pressed={mode === "calibrate"} onClick={() => setMode("calibrate")} style={mode === "calibrate" ? { borderColor: "#f2c14e" } : undefined}>
+            <button type="button" aria-pressed={mode === "calibrate"} onClick={() => setMode("calibrate")}>
               Kalibrasi
             </button>
           </>
@@ -191,42 +191,6 @@ export function CephTab() {
             </select>
           </label>
         )}
-
-        <section className="panel stack">
-          <h3>Kalibrasi</h3>
-          {scale ? (
-            <p className="small"><span className="tag ok">Terkalibrasi</span> {scale.toFixed(4)} mm/px</p>
-          ) : (
-            <p className="small"><span className="tag mild">Belum dikalibrasi</span> Ukuran milimeter disembunyikan sampai dikalibrasi.</p>
-          )}
-          <div className="row">
-            <label className="field">
-              <span>Jarak antar titik (mm)</span>
-              <input
-                type="number"
-                min={1}
-                step={0.5}
-                value={ceph.calibration.mm ?? ""}
-                onChange={(e) => updateVisit((v) => void (v.ceph.calibration.mm = e.target.value === "" ? undefined : +e.target.value))}
-              />
-            </label>
-            <label className="field">
-              <span>Magnifikasi %</span>
-              <input
-                type="number"
-                min={0}
-                max={20}
-                step={0.5}
-                value={ceph.calibration.magnificationPct ?? 0}
-                onChange={(e) => updateVisit((v) => void (v.ceph.calibration.magnificationPct = +e.target.value))}
-              />
-            </label>
-          </div>
-          <p className="small muted">
-            Pindah ke Kalibrasi lalu klik dua tanda penggaris dengan jarak yang diketahui (misalnya 10 mm pada penggaris nasion-relator). Biarkan magnifikasi 0 bila
-            penggaris berada di bidang midsagital{ceph.calibration.p1 && ceph.calibration.p2 ? `; jarak saat ini ${dist(ceph.calibration.p1, ceph.calibration.p2).toFixed(0)} px` : ""}.
-          </p>
-        </section>
 
         <section className="panel stack">
           <h3>Titik {placed}/{LANDMARKS.length}</h3>
@@ -277,8 +241,49 @@ export function CephTab() {
           </div>
         </section>
 
-        <section className="panel stack">
-          <h3>Maturitas skeletal (CVM)</h3>
+        <details className="panel fold" open={!scale}>
+          <summary>
+            <h3>Kalibrasi</h3>
+            {scale ? (
+              <span className="small"><span className="tag ok">Terkalibrasi</span> <span className="num">{scale.toFixed(4)} mm/px</span></span>
+            ) : (
+              <span className="tag mild">Belum dikalibrasi</span>
+            )}
+          </summary>
+          {!scale && <p className="small">Ukuran milimeter disembunyikan sampai dikalibrasi.</p>}
+          <div className="row">
+            <label className="field">
+              <span>Jarak antar titik (mm)</span>
+              <input
+                type="number"
+                min={1}
+                step={0.5}
+                value={ceph.calibration.mm ?? ""}
+                onChange={(e) => updateVisit((v) => void (v.ceph.calibration.mm = e.target.value === "" ? undefined : +e.target.value))}
+              />
+            </label>
+            <label className="field">
+              <span>Magnifikasi %</span>
+              <input
+                type="number"
+                min={0}
+                max={20}
+                step={0.5}
+                value={ceph.calibration.magnificationPct ?? 0}
+                onChange={(e) => updateVisit((v) => void (v.ceph.calibration.magnificationPct = +e.target.value))}
+              />
+            </label>
+          </div>
+          <p className="small muted">
+            Pindah ke Kalibrasi lalu klik dua tanda penggaris dengan jarak yang diketahui (misalnya 10 mm pada penggaris nasion-relator). Biarkan magnifikasi 0 bila
+            penggaris berada di bidang midsagital{ceph.calibration.p1 && ceph.calibration.p2 ? `; jarak saat ini ${dist(ceph.calibration.p1, ceph.calibration.p2).toFixed(0)} px` : ""}.
+          </p>
+        </details>
+        <details className="panel fold" open={!ceph.cvm}>
+          <summary>
+            <h3>Maturitas skeletal (CVM)</h3>
+            {ceph.cvm && <span className="tag ok">{ceph.cvm}</span>}
+          </summary>
           <select aria-label="Tahap maturasi vertebra servikal" value={ceph.cvm ?? ""} onChange={(e) => updateVisit((v) => void (v.ceph.cvm = (e.target.value || undefined) as CVMStage | undefined))}>
             <option value="">Belum dinilai</option>
             {CVM.map(([s, d]) => (
@@ -286,12 +291,14 @@ export function CephTab() {
             ))}
           </select>
           <CvmGuide value={ceph.cvm} onPick={(st) => updateVisit((v) => void (v.ceph.cvm = st))} />
-        </section>
+        </details>
 
-        <section className="panel">
-          <h3>Pengukuran</h3>
+        <details className="panel fold" open>
+          <summary>
+            <h3>Pengukuran</h3>
+          </summary>
           <MeasureTable results={analysis.ceph} compact />
-        </section>
+        </details>
       </div>
       {hover.popover}
     </div>

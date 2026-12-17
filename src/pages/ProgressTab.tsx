@@ -28,7 +28,8 @@ interface Row {
   headline: string;
 }
 
-const COLORS = ["#0a6b75", "#c0392b", "#6b3fa0", "#b7791f", "#2d6a3e", "#1f4e99"];
+/** visit colours come from the theme (--s1 … --s6) so they keep contrast in light and dark */
+const COLORS = ["var(--s1)", "var(--s2)", "var(--s3)", "var(--s4)", "var(--s5)", "var(--s6)"];
 
 function Sparkline({ rows, metric }: { rows: Row[]; metric: (typeof METRICS)[number] }) {
   const pts = rows.map((r, i) => ({ i, y: metric.get(r), label: r.visit.label })).filter((p): p is { i: number; y: number; label: string } => p.y != null);
@@ -95,8 +96,8 @@ function Superimposition({ visits }: { visits: Visit[] }) {
   const maxY = Math.max(...all.map((p) => p.y)) + 10;
   return (
     <div>
-      <svg viewBox={`${minX} ${minY} ${maxX - minX} ${maxY - minY}`} style={{ width: "100%", maxHeight: 520, background: "#fff" }} role="img" aria-label="Superimposisi sefalometri pada SN dengan registrasi di S">
-        <line x1={minX} y1={0} x2={maxX} y2={0} stroke="#c2c8ce" strokeWidth={0.4} strokeDasharray="2 2" />
+      <svg viewBox={`${minX} ${minY} ${maxX - minX} ${maxY - minY}`} style={{ width: "100%", maxHeight: 520, background: "var(--panel)" }} role="img" aria-label="Superimposisi sefalometri pada SN dengan registrasi di S">
+        <line x1={minX} y1={0} x2={maxX} y2={0} stroke="var(--line)" strokeWidth={0.4} strokeDasharray="2 2" />
         {transformed.map((t, i) => (
           <g key={t.v.id} stroke={COLORS[i % COLORS.length]} fill="none" strokeWidth={0.6}>
             {OUTLINES.map((ids, j) => {

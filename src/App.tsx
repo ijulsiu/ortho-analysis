@@ -11,19 +11,56 @@ import { AnalysisTab } from "./pages/AnalysisTab";
 import { ProgressTab } from "./pages/ProgressTab";
 import { SimulationTab } from "./pages/SimulationTab";
 import { SettingsPage } from "./pages/SettingsPage";
+import { LANDMARKS } from "./lib/ceph/landmarks";
+import { MOLAR_TO_MOLAR } from "./lib/teeth";
 import { PatientForm } from "./pages/PatientForm";
 
-const TABS = [
-  ["records", "Data & foto"],
-  ["ceph", "Sefalometri"],
-  ["models", "Ukuran gigi & ruang"],
-  ["clinical", "Pemeriksaan klinis"],
-  ["pano", "Panoramik"],
-  ["analysis", "Diagnosis & rencana"],
-  ["sim", "Simulasi"],
-  ["progress", "Perkembangan"],
-] as const;
-type Tab = (typeof TABS)[number][0];
+type Tab = "records" | "clinical" | "ceph" | "models" | "pano" | "analysis" | "sim" | "progress";
+
+/** Tabs grouped in the order the work is done: collect records, trace, then read the results. */
+const STEPS: [string, [Tab, string][]][] = [
+  ["Rekam", [["records", "Data & foto"], ["clinical", "Pemeriksaan klinis"]]],
+  ["Tracing", [["ceph", "Sefalometri"], ["models", "Ukuran gigi & ruang"], ["pano", "Panoramik"]]],
+  ["Hasil", [["analysis", "Diagnosis & rencana"], ["sim", "Simulasi"], ["progress", "Perkembangan"]]],
+];
+
+/** Short progress note shown after a tab name, only where there is a countable amount of work. */
+function tabProgress(tab: Tab, visit: Visit): string | null {
+  if (tab === "records") return visit.images.length ? `${visit.images.length}` : null;
+  if (tab === "ceph") return `${Object.keys(visit.ceph.landmarks).length}/${LANDMARKS.length}`;
+  if (tab === "models") {
+    const n = (["upper", "lower"] as const).reduce((a, arch) => a + MOLAR_TO_MOLAR[arch].filter((t) => visit.models[arch].points[t]?.m && visit.models[arch].points[t]?.d).length, 0);
+    return `${n}/24`;
+  }
+  return null;
+}
+
+type Theme = "light" | "dark" | "system";
+const THEME_KEY = "ortho-theme";
+
+function useTheme(): [Theme, (t: Theme) => void] {
+  const [theme, setTheme] = useState<Theme>(() => (localStorage.getItem(THEME_KEY) as Theme) || "light");
+  useEffect(() => {
+    const mq = window.matchMedia("(prefers-color-scheme: dark)");
+    const apply = () => {
+      const dark = theme === "dark" || (theme === "system" && mq.matches);
+      document.documentElement.dataset.theme = dark ? "dark" : "light";
+    };
+    // reports always print on white paper
+    const toLight = () => void (document.documentElement.dataset.theme = "light");
+    apply();
+    localStorage.setItem(THEME_KEY, theme);
+    mq.addEventListener("change", apply);
+    window.addEventListener("beforeprint", toLight);
+    window.addEventListener("afterprint", apply);
+    return () => {
+      mq.removeEventListener("change", apply);
+      window.removeEventListener("beforeprint", toLight);
+      window.removeEventListener("afterprint", apply);
+    };
+  }, [theme]);
+  return [theme, setTheme];
+}
 
 export default function App() {
   const [data, setData] = useState<AppData | null>(null);
@@ -36,6 +73,7 @@ export default function App() {
   const [saveState, setSaveState] = useState<"saved" | "saving" | "error">("saved");
   const [query, setQuery] = useState("");
   const timer = useRef<number | undefined>(undefined);
+  const [theme, setTheme] = useTheme();
 
   useEffect(() => {
     loadData()
@@ -140,6 +178,14 @@ export default function App() {
         </ul>
         <div style={{ marginTop: "auto" }} className="stack">
           <button type="button" onClick={() => setView("settings")}>Pengaturan & cadangan</button>
+          <label className="field">
+            <span>Tema</span>
+            <select value={theme} onChange={(e) => setTheme(e.target.value as Theme)}>
+              <option value="light">Terang</option>
+              <option value="dark">Gelap (ruang redup)</option>
+              <option value="system">Ikuti sistem</option>
+            </select>
+          </label>
           <div className="small muted" role="status">
             {saveState === "saving" ? "Menyimpan…" : saveState === "error" ? <span className="error">Gagal menyimpan: ekspor cadangan.</span> : "Semua perubahan tersimpan di browser ini."}
           </div>
@@ -211,14 +257,25 @@ export default function App() {
                 <button type="button" onClick={() => setView("edit")}>Ubah data pasien</button>
               </div>
             </div>
-            <div className="tabs" role="tablist">
-              {TABS.map(([id, label]) => (
-                <button key={id} type="button" role="tab" aria-selected={tab === id} onClick={() => setTab(id)}>
-                  {label}
-                </button>
+            <nav className="steps" aria-label="Langkah kerja">
+              {STEPS.map(([step, tabs]) => (
+                <div key={step} className="step" role="group" aria-label={step}>
+                  <span className="step-label" aria-hidden="true">{step}</span>
+                  <div className="step-tabs">
+                    {tabs.map(([id, label]) => {
+                      const prog = tabProgress(id, visit);
+                      return (
+                        <button key={id} type="button" aria-current={tab === id ? "page" : undefined} onClick={() => setTab(id)}>
+                          {label}
+                          {prog && <span className="tab-count">{prog}</span>}
+                        </button>
+                      );
+                    })}
+                  </div>
+                </div>
               ))}
-            </div>
-            <div role="tabpanel">
+            </nav>
+            <div>
               {tab === "records" && <RecordsTab />}
               {tab === "sim" && <SimulationTab />}
               {tab === "ceph" && <CephTab />}

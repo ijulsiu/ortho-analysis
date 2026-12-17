@@ -34,6 +34,8 @@ interface Props {
   hint?: ReactNode;
   /** small schematic of where the current point goes, shown above the hint */
   guide?: ReactNode;
+  /** tracing mode buttons, shown in a strip above the image so they do not cover it */
+  modes?: ReactNode;
   toolbar?: ReactNode;
   /** CSS height of the viewer, defaults to filling the window */
   viewerHeight?: string;
@@ -59,6 +61,7 @@ export function ImageCanvas({
   onSelectPoint,
   hint,
   guide,
+  modes,
   toolbar,
   viewerHeight,
 }: Props) {
@@ -197,115 +200,122 @@ export function ImageCanvas({
   };
 
   return (
-    <div className="viewer" ref={wrap} style={viewerHeight ? { height: viewerHeight } : undefined}>
-      <svg
-        ref={svg}
-        viewBox={`${vb.x} ${vb.y} ${vb.w} ${vb.h}`}
-        onPointerDown={onPointerDown}
-        onPointerMove={onPointerMove}
-        onPointerUp={onPointerUp}
-        onKeyDown={onKeyDown}
-        tabIndex={0}
-        role="application"
-        aria-label="Penampil gambar. Klik untuk menempatkan titik, seret untuk menggeser, scroll atau tombol plus dan minus untuk zoom, 0 untuk pas layar, tombol panah menggeser titik terpilih."
-        style={{ cursor: onPick ? "crosshair" : "grab" }}
-      >
-        {url && (
-          <image
-            href={url}
-            x={0}
-            y={0}
-            width={width}
-            height={height}
-            style={{ filter: `brightness(${brightness}%) contrast(${contrast}%)${invert ? " invert(1)" : ""}` }}
-          />
-        )}
-        {polylines.map((pl, i) => (
-          <polyline
-            key={i}
-            points={pl.pts.map((p) => `${p.x},${p.y}`).join(" ")}
-            fill="none"
-            stroke={pl.color ?? "#f2c14e"}
-            strokeWidth={2 * k}
-          />
-        ))}
-        {lines.map((l, i) => {
-          const [a, b] = extendLine(l);
-          return (
-            <g key={i}>
-              <line
-                x1={a.x}
-                y1={a.y}
-                x2={b.x}
-                y2={b.y}
-                stroke={l.color ?? "#5ec8d1"}
-                strokeWidth={1.5 * k}
-                strokeDasharray={l.dashed ? `${6 * k} ${4 * k}` : undefined}
-                opacity={0.9}
-              />
-              {labels && l.label && (
-                <text x={b.x + 4 * k} y={b.y - 4 * k} fontSize={11 * k} fill={l.color ?? "#5ec8d1"}>
-                  {l.label}
-                </text>
-              )}
-            </g>
-          );
-        })}
-        {points.map((p) => {
-          const sel = p.key === selectedKey;
-          const color = p.ai ? "#c39bff" : (p.color ?? "#ff6b5e");
-          return (
-            <g key={p.key}>
-              <circle cx={p.pt.x} cy={p.pt.y} r={sel ? r * 1.6 : r} fill="none" stroke={color} strokeWidth={1.5 * k} />
-              <circle cx={p.pt.x} cy={p.pt.y} r={1.2 * k} fill={color} />
-              <circle
-                data-key={p.key}
-                cx={p.pt.x}
-                cy={p.pt.y}
-                r={r * 1.4}
-                fill="transparent"
-                style={{ cursor: onMovePoint ? "move" : undefined }}
-              />
-              {labels && p.label && (
-                <text x={p.pt.x + r * 1.6} y={p.pt.y - r * 1.2} fontSize={12 * k} fill={color} fontWeight={sel ? 700 : 400} pointerEvents="none">
-                  {p.label}
-                </text>
-              )}
-            </g>
-          );
-        })}
-      </svg>
-      <div className="toolbar">
-        <button type="button" onClick={() => zoomAt(1 / 1.25, vb.x + vb.w / 2, vb.y + vb.h / 2)} aria-label="Perbesar">+</button>
-        <button type="button" onClick={() => zoomAt(1.25, vb.x + vb.w / 2, vb.y + vb.h / 2)} aria-label="Perkecil">−</button>
-        <button type="button" onClick={fit}>Pas layar</button>
-        <label>
-          Kecerahan
-          <input type="range" min={40} max={200} value={brightness} onChange={(e) => setBrightness(+e.target.value)} />
-        </label>
-        <label>
-          Kontras
-          <input type="range" min={40} max={250} value={contrast} onChange={(e) => setContrast(+e.target.value)} />
-        </label>
-        <label>
-          <input type="checkbox" checked={invert} onChange={(e) => setInvert(e.target.checked)} /> Negatif
-        </label>
-        <label>
-          <input type="checkbox" checked={labels} onChange={(e) => setLabels(e.target.checked)} /> Label
-        </label>
-        {guide && (
-          <label>
-            <input type="checkbox" checked={showGuide} onChange={(e) => setShowGuide(e.target.checked)} /> Panduan
-          </label>
-        )}
-        {toolbar}
-      </div>
-      {(hint || (guide && showGuide)) && (
-        <div className="foot">
-          {guide && showGuide && <div className="viewer-guide">{guide}</div>}
-          {hint && <div className="hint">{hint}</div>}
+    <div className="viewer" style={viewerHeight ? { height: viewerHeight } : undefined}>
+      {modes && (
+        <div className="modebar" role="toolbar" aria-label="Mode tracing">
+          {modes}
         </div>
       )}
+      <div className="stage" ref={wrap}>
+        <svg
+          ref={svg}
+          viewBox={`${vb.x} ${vb.y} ${vb.w} ${vb.h}`}
+          onPointerDown={onPointerDown}
+          onPointerMove={onPointerMove}
+          onPointerUp={onPointerUp}
+          onKeyDown={onKeyDown}
+          tabIndex={0}
+          role="application"
+          aria-label="Penampil gambar. Klik untuk menempatkan titik, seret untuk menggeser, scroll atau tombol plus dan minus untuk zoom, 0 untuk pas layar, tombol panah menggeser titik terpilih."
+          style={{ cursor: onPick ? "crosshair" : "grab" }}
+        >
+          {url && (
+            <image
+              href={url}
+              x={0}
+              y={0}
+              width={width}
+              height={height}
+              style={{ filter: `brightness(${brightness}%) contrast(${contrast}%)${invert ? " invert(1)" : ""}` }}
+            />
+          )}
+          {polylines.map((pl, i) => (
+            <polyline
+              key={i}
+              points={pl.pts.map((p) => `${p.x},${p.y}`).join(" ")}
+              fill="none"
+              stroke={pl.color ?? "#f2c14e"}
+              strokeWidth={2 * k}
+            />
+          ))}
+          {lines.map((l, i) => {
+            const [a, b] = extendLine(l);
+            return (
+              <g key={i}>
+                <line
+                  x1={a.x}
+                  y1={a.y}
+                  x2={b.x}
+                  y2={b.y}
+                  stroke={l.color ?? "#5ec8d1"}
+                  strokeWidth={1.5 * k}
+                  strokeDasharray={l.dashed ? `${6 * k} ${4 * k}` : undefined}
+                  opacity={0.9}
+                />
+                {labels && l.label && (
+                  <text x={b.x + 4 * k} y={b.y - 4 * k} fontSize={11 * k} fill={l.color ?? "#5ec8d1"}>
+                    {l.label}
+                  </text>
+                )}
+              </g>
+            );
+          })}
+          {points.map((p) => {
+            const sel = p.key === selectedKey;
+            const color = p.ai ? "#c39bff" : (p.color ?? "#ff6b5e");
+            return (
+              <g key={p.key}>
+                <circle cx={p.pt.x} cy={p.pt.y} r={sel ? r * 1.6 : r} fill="none" stroke={color} strokeWidth={1.5 * k} />
+                <circle cx={p.pt.x} cy={p.pt.y} r={1.2 * k} fill={color} />
+                <circle
+                  data-key={p.key}
+                  cx={p.pt.x}
+                  cy={p.pt.y}
+                  r={r * 1.4}
+                  fill="transparent"
+                  style={{ cursor: onMovePoint ? "move" : undefined }}
+                />
+                {labels && p.label && (
+                  <text x={p.pt.x + r * 1.6} y={p.pt.y - r * 1.2} fontSize={12 * k} fill={color} fontWeight={sel ? 700 : 400} pointerEvents="none">
+                    {p.label}
+                  </text>
+                )}
+              </g>
+            );
+          })}
+        </svg>
+        <div className="toolbar">
+          <button type="button" onClick={() => zoomAt(1 / 1.25, vb.x + vb.w / 2, vb.y + vb.h / 2)} aria-label="Perbesar">+</button>
+          <button type="button" onClick={() => zoomAt(1.25, vb.x + vb.w / 2, vb.y + vb.h / 2)} aria-label="Perkecil">−</button>
+          <button type="button" onClick={fit}>Pas layar</button>
+          <label>
+            Kecerahan
+            <input type="range" min={40} max={200} value={brightness} onChange={(e) => setBrightness(+e.target.value)} />
+          </label>
+          <label>
+            Kontras
+            <input type="range" min={40} max={250} value={contrast} onChange={(e) => setContrast(+e.target.value)} />
+          </label>
+          <label>
+            <input type="checkbox" checked={invert} onChange={(e) => setInvert(e.target.checked)} /> Negatif
+          </label>
+          <label>
+            <input type="checkbox" checked={labels} onChange={(e) => setLabels(e.target.checked)} /> Label
+          </label>
+          {guide && (
+            <label>
+              <input type="checkbox" checked={showGuide} onChange={(e) => setShowGuide(e.target.checked)} /> Panduan
+            </label>
+          )}
+          {toolbar}
+        </div>
+        {(hint || (guide && showGuide)) && (
+          <div className="foot">
+            {guide && showGuide && <div className="viewer-guide">{guide}</div>}
+            {hint && <div className="hint">{hint}</div>}
+          </div>
+        )}
+      </div>
     </div>
   );
 }

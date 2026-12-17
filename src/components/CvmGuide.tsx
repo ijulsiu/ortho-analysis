@@ -44,7 +44,7 @@ function Drawing({ d }: { d: StageDef }) {
   const c2Bottom = d.concave[0] ? `Q ${x + 15} 31 ${x} 38` : `L ${x} 38`;
   return (
     <svg width={80} height={c4y + SIZE[d.c4][1] + 8} viewBox={`0 0 80 ${c4y + SIZE[d.c4][1] + 8}`} aria-hidden="true">
-      <g fill="#e3f1f2" stroke="var(--accent)" strokeWidth={1.5}>
+      <g fill="var(--accent-soft)" stroke="var(--accent)" strokeWidth={1.5}>
         {/* C2 with the dens */}
         <path d={`M ${x + 6} 0 L ${x + 18} 0 L ${x + 18} 12 L ${x + 30} 16 L ${x + 30} 38 ${c2Bottom} Z`} />
         <path d={body(x, c3y, d.c3, d.concave[1])} />
