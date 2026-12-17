@@ -313,3 +313,27 @@ describe("mesiodistal segment sums", () => {
     expect(segmentSum(w, "upper", 6)).toEqual({ sum: null, missing: [16, 15, 25, 26] });
   });
 });
+
+describe("AI panoramic reading", () => {
+  it("maps conditions to a chart status and lists them in the problem list", async () => {
+    const { chartStatus } = await import("./pano");
+    expect(chartStatus(["filling", "root canal treatment"])).toBe("root-treated");
+    expect(chartStatus(["open apex"])).toBeNull();
+    const patient: Patient = { id: "p", name: "T", sex: "female", ageAtCreation: 16, createdAt: "2026-01-01" };
+    const visit = emptyVisit("v", "p", "Initial records", "T0");
+    visit.pano.ai = {
+      teeth: [
+        { tooth: 36, conditions: ["periapical lesion", "root canal treatment"], note: "", confidence: "medium" },
+        { tooth: 38, conditions: ["impacted", "open apex"], note: "", confidence: "low" },
+      ],
+      general: "Kondilus simetris.",
+      createdAt: "2026-01-01",
+      model: "m",
+    };
+    const d = diagnose(patient, visit, analyse(patient, visit, { model: "x", normOverrides: {} }));
+    const texts = d.findings.filter((f) => f.domain === "Radiographic").map((f) => f.text);
+    expect(texts.some((t) => t.startsWith("Lesi periapikal") && t.includes("36"))).toBe(true);
+    expect(texts.some((t) => t.startsWith("Apeks belum menutup"))).toBe(false); // third molar: normal development
+    expect(texts).toContain("Temuan umum AI: Kondilus simetris.");
+  });
+});

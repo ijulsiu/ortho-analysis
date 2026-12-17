@@ -2,6 +2,7 @@ import type { SimInput } from "./simulate";
 import type { Pt } from "./geometry";
 import type { Norm, Sex } from "./ceph/analyses";
 import type { ToothStatus } from "./teeth";
+import type { PanoAiReading } from "./pano";
 
 export type { Sex, Norm };
 
@@ -158,6 +159,8 @@ export interface Clinical {
 export interface Pano {
   teeth: Record<number, ToothStatus>;
   findings: string;
+  /** last AI reading, kept until the clinician clears it */
+  ai?: PanoAiReading;
 }
 
 export interface TreatmentLog {

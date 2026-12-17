@@ -1,7 +1,8 @@
 import Anthropic from "@anthropic-ai/sdk";
 import type { Pt } from "./geometry";
 import { LANDMARKS } from "./ceph/landmarks";
-import { ARCH_ORDER, type Arch, TOOTH_STATUSES, type ToothStatus } from "./teeth";
+import { ARCH_ORDER, type Arch } from "./teeth";
+import { type Confidence, PANO_CONDITIONS, type PanoCondition, type PanoToothFinding } from "./pano";
 import type { Clinical, ImageKind } from "./types";
 
 export const MODELS = [
@@ -177,35 +178,49 @@ export async function aiPanoReview(
   apiKey: string,
   model: string,
   blob: Blob,
-): Promise<{ teeth: Record<number, ToothStatus>; findings: string }> {
+): Promise<{ teeth: PanoToothFinding[]; general: string }> {
   const p = await prepare(blob);
   const schema = {
     type: "object",
     additionalProperties: false,
-    required: ["teeth", "findings"],
+    required: ["teeth", "general"],
     properties: {
       teeth: {
         type: "array",
         items: {
           type: "object",
           additionalProperties: false,
-          required: ["fdi", "status"],
-          properties: { fdi: { type: "integer" }, status: { type: "string", enum: TOOTH_STATUSES } },
+          required: ["fdi", "conditions", "note", "confidence"],
+          properties: {
+            fdi: { type: "integer" },
+            conditions: { type: "array", items: { type: "string", enum: [...PANO_CONDITIONS] } },
+            note: { type: "string" },
+            confidence: { type: "string", enum: ["high", "medium", "low"] },
+          },
         },
       },
-      findings: { type: "string" },
+      general: { type: "string" },
     },
   };
-  const out = await structured<{ teeth: { fdi: number; status: ToothStatus }[]; findings: string }>(apiKey, model, [
+  const out = await structured<{ teeth: { fdi: number; conditions: PanoCondition[]; note: string; confidence: Confidence }[]; general: string }>(apiKey, model, [
     imageBlock(p),
     {
       type: "text",
-      text: "This is a panoramic radiograph. On a panoramic the patient's right is on the image left. For every permanent tooth FDI 11–48, give its status. Then write short findings relevant to orthodontic planning: third molar position and development, root length or resorption, missing or supernumerary teeth, retained deciduous teeth, caries or periapical lesions, bone level, condyles. Plain sentences, no markdown. Write the findings in Bahasa Indonesia using standard Indonesian dental terminology.",
+      text: [
+        "This is a dental panoramic radiograph. The patient's right is on the image left. Use FDI numbering: permanent teeth 11–48, deciduous teeth 51–85.",
+        "Examine every tooth, crown and root to apex, and list each tooth that has at least one finding. Leave out teeth with no finding.",
+        "Conditions to look for: periapical radiolucency (periapical lesion: abscess, granuloma or cyst), caries, deep caries near the pulp, fillings (radiopaque restorations), crowns, root canal treatment (radiopaque canal filling), open apex or incomplete root formation, root resorption, short roots, dilacerated roots, periodontal bone loss, fractures, impacted or unerupted teeth, missing teeth, retained deciduous teeth, supernumerary teeth (use the nearest FDI number and say so in the note), implants.",
+        "Third molars: always list them when present or developing, with their position, angulation and stage of root formation in the note.",
+        "In note, write one or two short sentences in Bahasa Indonesia with standard Indonesian dental terminology: location (mesial, distal, oklusal, apikal), approximate size, and anything the clinician should check. Set confidence to low when the area is blurred, overlapped by other structures or outside the focal trough. Only report what is visible; never guess.",
+        "In general, write short Bahasa Indonesia sentences on findings not tied to one tooth: condyles, maxillary sinus, alveolar bone level, dental age and developmental stage, and image quality limits. Plain text, no markdown.",
+      ].join("\n\n"),
     },
   ], schema);
-  const teeth: Record<number, ToothStatus> = {};
-  for (const t of out.teeth) teeth[t.fdi] = t.status;
-  return { teeth, findings: out.findings };
+  const teeth = out.teeth
+    .filter((t) => t.conditions.length > 0)
+    .map((t) => ({ tooth: t.fdi, conditions: t.conditions.filter((c) => (PANO_CONDITIONS as readonly string[]).includes(c)), note: t.note, confidence: t.confidence }))
+    .sort((a, b) => a.tooth - b.tooth);
+  return { teeth, general: out.general };
 }
 
 export async function aiPhotoReview(

@@ -1,6 +1,7 @@
 import type { Analysis } from "./derive";
 import type { ArchSpace } from "./space";
-import { type Arch, toothName } from "./teeth";
+import { type Arch, type ToothStatus, toothName } from "./teeth";
+import { COMPROMISING, PANO_CONDITION_LABEL, type PanoCondition } from "./pano";
 import { CLINICAL_VALUE_LABEL, MOLAR_CLASS_LABEL, type CVMStage, type Clinical, type MolarClass, type Pano, type Patient, type Visit } from "./types";
 
 export type Level = "info" | "minor" | "major";
@@ -279,6 +280,25 @@ function softTissueFindings(a: Analysis, c: Clinical): { findings: Finding[]; pr
   return { findings: out, protrusive, retrusive };
 }
 
+/** How each AI panoramic condition enters the problem list: level and advice. Order is the display order. */
+const PANO_ADVICE: [PanoCondition, Level, string][] = [
+  ["periapical lesion", "major", "konfirmasi dengan radiograf periapikal dan tes vitalitas; rawat (endodontik/bedah) sebelum gigi digerakkan."],
+  ["fracture", "major", "konfirmasi klinis dan radiografis sebelum perawatan."],
+  ["deep caries", "major", "rawat dan evaluasi vitalitas pulpa sebelum pemasangan alat."],
+  ["caries", "minor", "rawat sebelum pemasangan alat."],
+  ["root resorption", "minor", "risiko resorpsi bertambah; gaya ringan dan foto kontrol setelah 6–9 bulan."],
+  ["short root", "minor", "gaya ringan; hindari pergerakan besar pada gigi ini."],
+  ["dilacerated root", "minor", "pergerakan akar terbatas; pertimbangkan dalam rencana ekstraksi."],
+  ["open apex", "info", "akar masih berkembang; gunakan gaya ringan."],
+  ["periodontal bone loss", "minor", "evaluasi periodontal sebelum perawatan."],
+  ["supernumerary", "minor", "rencanakan evaluasi atau pencabutan."],
+  ["root canal treatment", "info", ""],
+  ["crown", "info", ""],
+  ["filling", "info", ""],
+  ["implant", "info", "implan tidak dapat digerakkan; bisa dipakai sebagai penjangkaran."],
+  ["retained deciduous", "minor", "evaluasi gigi pengganti dan rencanakan pencabutan."],
+];
+
 function radiographicFindings(p: Pano): { findings: Finding[]; compromised: number[]; missing: number[]; thirds: number[] } {
   const out: Finding[] = [];
   const compromised: number[] = [];
@@ -297,6 +317,29 @@ function radiographicFindings(p: Pano): { findings: Finding[]; compromised: numb
     out.push({ domain: "Radiographic", level: s === "impacted" || s === "missing" ? "minor" : "info", text: `${TOOTH_STATUS_ID[s] ?? s}: ${ts.sort((x, y) => x - y).join(", ")}.` });
   }
   if (p.findings.trim()) out.push({ domain: "Radiographic", level: "info", text: p.findings.trim() });
+  if (p.ai) {
+    // skip what the chart already lists, and open apices of third molars, which are normal development
+    const charted: Partial<Record<PanoCondition, ToothStatus>> = {
+      "root canal treatment": "root-treated",
+      crown: "crowned",
+      filling: "restored",
+      caries: "carious",
+      "retained deciduous": "retained deciduous",
+    };
+    const teethWith = (c: PanoCondition) =>
+      p.ai!.teeth
+        .filter((f) => f.conditions.includes(c) && !(charted[c] && p.teeth[f.tooth] === charted[c]) && !(c === "open apex" && f.tooth % 10 === 8))
+        .map((f) => `${f.tooth}${f.confidence === "low" ? "?" : ""}`);
+    for (const [c, level, advice] of PANO_ADVICE) {
+      const ts = teethWith(c);
+      if (ts.length) out.push({ domain: "Radiographic", level, text: `${PANO_CONDITION_LABEL[c]} pada ${ts.join(", ")} (AI)${advice ? `: ${advice}` : "."}` });
+    }
+    for (const f of p.ai.teeth) {
+      if (f.tooth < 50 && f.conditions.some((c) => COMPROMISING.includes(c)) && !compromised.includes(f.tooth)) compromised.push(f.tooth);
+      if (f.tooth < 50 && f.conditions.includes("missing") && !missing.includes(f.tooth)) missing.push(f.tooth);
+    }
+    if (p.ai.general.trim()) out.push({ domain: "Radiographic", level: "info", text: `Temuan umum AI: ${p.ai.general.trim()}` });
+  }
   return { findings: out, compromised, missing, thirds };
 }
 
