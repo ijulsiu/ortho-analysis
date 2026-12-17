@@ -1,5 +1,7 @@
-import { useMemo, useState } from "react";
-import { useImageUrl, useStore } from "../hooks";
+import { Fragment, useMemo, useState } from "react";
+import { useCsvStyle, useImageUrl, useStore } from "../hooks";
+import { CsvStyleSelect } from "../components/CsvStyleSelect";
+import { compareCsvRows, compareRows, downloadCsv, fileStem } from "../lib/export";
 import { analyse, mmPerPx } from "../lib/derive";
 import { diagnose } from "../lib/diagnosis";
 import { type Pt, sub } from "../lib/geometry";
@@ -132,14 +134,16 @@ function CompareImage({ visit, kind }: { visit: Visit | undefined; kind: ImageKi
 
 export function ProgressTab({ onOpenVisit }: { onOpenVisit: (id: string) => void }) {
   const { patient, visit, visits, settings, updateVisit } = useStore();
+  const analyses = useMemo(() => visits.map((v) => analyse(patient, v, settings)), [visits, patient, settings]);
   const rows: Row[] = useMemo(
-    () =>
-      visits.map((v) => {
-        const a = analyse(patient, v, settings);
-        return { visit: v, v: a.cephValues, upperTotal: a.upper.total, lowerTotal: a.lower.total, headline: diagnose(patient, v, a).headline };
-      }),
-    [visits, patient, settings],
+    () => visits.map((v, i) => {
+      const a = analyses[i];
+      return { visit: v, v: a.cephValues, upperTotal: a.upper.total, lowerTotal: a.lower.total, headline: diagnose(patient, v, a).headline };
+    }),
+    [visits, analyses, patient],
   );
+  const compare = useMemo(() => compareRows(visits, analyses), [visits, analyses]);
+  const [csvStyle, setCsvStyle] = useCsvStyle();
   const kinds = Array.from(new Set(visits.flatMap((v) => v.images.map((i) => i.kind))));
   const [kind, setKind] = useState<ImageKind>(kinds[0] ?? "intraoral-front");
   const [leftId, setLeftId] = useState(visits[0]?.id);
@@ -198,6 +202,46 @@ export function ProgressTab({ onOpenVisit }: { onOpenVisit: (id: string) => void
             {METRICS.map((m) => <Sparkline key={m.id} rows={rows} metric={m} />)}
           </div>
         )}
+      </section>
+
+      <section className="panel stack">
+        <div className="row" style={{ justifyContent: "space-between" }}>
+          <h2>Tabel perbandingan {visits.length > 1 ? `${visits[0].label}–${visits[visits.length - 1].label}` : ""}</h2>
+          <div className="row noprint">
+            <CsvStyleSelect value={csvStyle} onChange={setCsvStyle} />
+            <button type="button" disabled={!compare.length} onClick={() => downloadCsv(`${fileStem(patient)}_perbandingan.csv`, compareCsvRows(visits, compare), csvStyle)}>Unduh CSV perbandingan</button>
+          </div>
+        </div>
+        {compare.length === 0 ? (
+          <p className="muted small">Belum ada nilai terukur. Tempatkan titik sefalometri atau isi data klinis dulu.</p>
+        ) : (
+          <div style={{ overflowX: "auto" }}>
+            <table className="compare-table">
+              <thead>
+                <tr>
+                  <th>Pengukuran</th>
+                  {visits.map((v) => <th key={v.id} className="r">{v.label}<div className="small muted">{v.date}</div></th>)}
+                  {visits.length > 1 && <th className="r">Selisih</th>}
+                </tr>
+              </thead>
+              <tbody>
+                {compare.map((r, i) => (
+                  <Fragment key={r.id}>
+                    {(i === 0 || compare[i - 1].group !== r.group) && (
+                      <tr key={`g-${r.group}`} className="group-row"><th colSpan={visits.length + 2}>{r.group}</th></tr>
+                    )}
+                    <tr>
+                      <td>{r.label} <span className="muted small">({r.unit})</span></td>
+                      {r.values.map((x, j) => <td key={j} className="r num">{x != null ? x.toFixed(1) : "–"}</td>)}
+                      {visits.length > 1 && <td className="r num"><b>{r.delta != null ? `${r.delta > 0 ? "+" : ""}${r.delta.toFixed(1)}` : "–"}</b></td>}
+                    </tr>
+                  </Fragment>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        )}
+        {visits.length < 2 && <p className="muted small">Selisih muncul setelah ada kunjungan kontrol dengan pengukuran ulang.</p>}
       </section>
 
       <section className="panel stack">

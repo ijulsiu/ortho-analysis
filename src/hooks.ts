@@ -1,5 +1,6 @@
 import { createContext, useContext, useEffect, useState } from "react";
 import { imageUrl } from "./lib/storage";
+import type { CsvStyle } from "./lib/export";
 import type { AppData, Patient, Settings, Visit } from "./lib/types";
 
 export function useImageUrl(id: string | undefined): string | null {
@@ -54,4 +55,16 @@ export function useTask() {
     }
   };
   return { busy, error, run, setError };
+}
+
+/** Separator style for CSV downloads, remembered on this computer. */
+export function useCsvStyle(): [CsvStyle, (s: CsvStyle) => void] {
+  const [style, setStyle] = useState<CsvStyle>(() => (localStorage.getItem("ortho-csv") === "intl" ? "intl" : "id"));
+  return [
+    style,
+    (s) => {
+      localStorage.setItem("ortho-csv", s);
+      setStyle(s);
+    },
+  ];
 }

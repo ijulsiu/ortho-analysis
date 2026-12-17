@@ -6,7 +6,8 @@ import { PhotoChoice } from "../components/PhotoChoice";
 import { CephDiagram, CephGuideCard, cephGuideText, useHoverGuide } from "../components/PointGuide";
 import { useStore, useTask } from "../hooks";
 import { aiCephLandmarks, aiErrorMessage } from "../lib/ai";
-import { LANDMARKS, LANDMARK_BY_ID, LANDMARK_GROUP_LABEL, TRACING_LINES, type LandmarkGroup } from "../lib/ceph/landmarks";
+import { LANDMARKS, LANDMARK_BY_ID, LANDMARK_GROUP_LABEL, type LandmarkGroup } from "../lib/ceph/landmarks";
+import { tracingSegments } from "../lib/ceph/overlay";
 import { analyse, mmPerPx } from "../lib/derive";
 import { dist } from "../lib/geometry";
 import { getImage } from "../lib/storage";
@@ -21,7 +22,6 @@ const CVM: [CVMStage, string][] = [
   ["CS6", "Minimal satu korpus persegi panjang vertikal. Pertumbuhan hampir selesai."],
 ];
 
-const EXTEND = new Set(["SN", "FH", "Bidang mandibula", "Bidang oklusal", "E-line", "NA", "NB", "Bidang fasial", "Bidang palatal"]);
 const GROUPS: LandmarkGroup[] = ["Cranial base", "Maxilla", "Mandible", "Dental", "Soft tissue"];
 
 export function CephTab() {
@@ -171,12 +171,7 @@ export function CephTab() {
       ? ceph.calibration.p1 && ceph.calibration.p2
         ? [{ a: ceph.calibration.p1, b: ceph.calibration.p2, color: "#f2c14e" }]
         : []
-      : TRACING_LINES.flatMap(([a, b, label]) => {
-          const pa = ceph.landmarks[a];
-          const pb = ceph.landmarks[b];
-          if (!pa || !pb) return [];
-          return [{ a: pa, b: pb, label, extend: EXTEND.has(label), dashed: label === "" || label === "Sumbu Y", color: label === "E-line" ? "#f2c14e" : undefined }];
-        });
+      : tracingSegments(ceph.landmarks);
 
   const runAi = () =>
     ai.run(async () => {

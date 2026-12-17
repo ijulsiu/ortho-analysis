@@ -5,6 +5,7 @@ import { catmullRom, polylineLength, smoothCurveLength } from "./geometry";
 import { analyse } from "./derive";
 import { diagnose } from "./diagnosis";
 import { emptyVisit, type Patient } from "./types";
+import { toCsv } from "./export";
 
 const rad = (d: number) => (d * Math.PI) / 180;
 const fromN = (deg: number, r: number) => ({ x: 70 + Math.cos(rad(deg)) * r, y: Math.sin(rad(deg)) * r });
@@ -375,5 +376,18 @@ describe("landmarks marked not visible", () => {
     expect(sna.hidden).toEqual(["A"]);
     const snb = res.find((r) => r.def.id === "SNB")!;
     expect(snb.hidden).toEqual([]);
+  });
+});
+
+describe("CSV export", () => {
+  it("uses semicolons and decimal commas for Indonesian Excel", () => {
+    const s = toCsv([["SNA", 82.456, "°"], ["a;b", null]], "id");
+    expect(s.startsWith("\uFEFFsep=;\r\n")).toBe(true);
+    expect(s).toContain("SNA;82,46;°");
+    expect(s).toContain('"a;b";');
+  });
+
+  it("uses commas and decimal points for international Excel", () => {
+    expect(toCsv([["SNA", 82.5]], "intl")).toContain("SNA,82.5");
   });
 });

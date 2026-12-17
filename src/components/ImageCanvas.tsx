@@ -374,6 +374,53 @@ export function ImageCanvas({
           {modes}
         </div>
       )}
+      <div className="toolbar" role="toolbar" aria-label="Alat gambar">
+        <button type="button" onClick={() => zoomAt(1 / 1.25, vb.x + vb.w / 2, vb.y + vb.h / 2)} aria-label="Perbesar">+</button>
+        <button type="button" onClick={() => zoomAt(1.25, vb.x + vb.w / 2, vb.y + vb.h / 2)} aria-label="Perkecil">−</button>
+        <button type="button" onClick={fit}>Pas layar</button>
+        {onUndo && (
+          <button
+            type="button"
+            onClick={onUndo}
+            disabled={!canUndo}
+            aria-keyshortcuts="Control+Z Meta+Z"
+            title={canUndo ? `Hapus titik terakhir${undoLabel ? ` (${undoLabel})` : ""}. Pintasan: Ctrl+Z` : "Belum ada titik yang bisa dibatalkan"}
+          >
+            Batalkan titik
+          </button>
+        )}
+        <label>
+          Kecerahan
+          <input type="range" min={40} max={200} value={brightness} onChange={(e) => setBrightness(+e.target.value)} />
+        </label>
+        <label>
+          Kontras
+          <input type="range" min={40} max={250} value={contrast} onChange={(e) => setContrast(+e.target.value)} />
+        </label>
+        <label>
+          <input type="checkbox" checked={invert} onChange={(e) => setInvert(e.target.checked)} /> Negatif
+        </label>
+        <label>
+          <input type="checkbox" checked={labels} onChange={(e) => setLabels(e.target.checked)} /> Label
+        </label>
+        <label title="Pintasan: H">
+          <input type="checkbox" checked={showLines} onChange={(e) => setShowLines(e.target.checked)} /> Garis
+        </label>
+        {onPick && (
+          <label title="Pintasan: M">
+            <input type="checkbox" checked={loupeOn} onChange={(e) => setLoupeOn(e.target.checked)} /> Kaca pembesar
+          </label>
+        )}
+        {guide && (
+          <label>
+            <input type="checkbox" checked={showGuide} onChange={(e) => setShowGuide(e.target.checked)} /> Panduan
+          </label>
+        )}
+        {toolbar}
+        <button type="button" aria-expanded={showKeys} onClick={() => setShowKeys((v) => !v)} aria-keyshortcuts="?">
+          Pintasan
+        </button>
+      </div>
       <div className="stage" ref={wrap}>
         <svg
           ref={svg}
@@ -391,53 +438,6 @@ export function ImageCanvas({
           {scene(k, true)}
         </svg>
         {loupe}
-        <div className="toolbar">
-          <button type="button" onClick={() => zoomAt(1 / 1.25, vb.x + vb.w / 2, vb.y + vb.h / 2)} aria-label="Perbesar">+</button>
-          <button type="button" onClick={() => zoomAt(1.25, vb.x + vb.w / 2, vb.y + vb.h / 2)} aria-label="Perkecil">−</button>
-          <button type="button" onClick={fit}>Pas layar</button>
-          {onUndo && (
-            <button
-              type="button"
-              onClick={onUndo}
-              disabled={!canUndo}
-              aria-keyshortcuts="Control+Z Meta+Z"
-              title={canUndo ? `Hapus titik terakhir${undoLabel ? ` (${undoLabel})` : ""}. Pintasan: Ctrl+Z` : "Belum ada titik yang bisa dibatalkan"}
-            >
-              Batalkan titik
-            </button>
-          )}
-          <label>
-            Kecerahan
-            <input type="range" min={40} max={200} value={brightness} onChange={(e) => setBrightness(+e.target.value)} />
-          </label>
-          <label>
-            Kontras
-            <input type="range" min={40} max={250} value={contrast} onChange={(e) => setContrast(+e.target.value)} />
-          </label>
-          <label>
-            <input type="checkbox" checked={invert} onChange={(e) => setInvert(e.target.checked)} /> Negatif
-          </label>
-          <label>
-            <input type="checkbox" checked={labels} onChange={(e) => setLabels(e.target.checked)} /> Label
-          </label>
-          <label title="Pintasan: H">
-            <input type="checkbox" checked={showLines} onChange={(e) => setShowLines(e.target.checked)} /> Garis
-          </label>
-          {onPick && (
-            <label title="Pintasan: M">
-              <input type="checkbox" checked={loupeOn} onChange={(e) => setLoupeOn(e.target.checked)} /> Kaca pembesar
-            </label>
-          )}
-          {guide && (
-            <label>
-              <input type="checkbox" checked={showGuide} onChange={(e) => setShowGuide(e.target.checked)} /> Panduan
-            </label>
-          )}
-          {toolbar}
-          <button type="button" aria-expanded={showKeys} onClick={() => setShowKeys((v) => !v)} aria-keyshortcuts="?">
-            Pintasan
-          </button>
-        </div>
         {showKeys && (
           <div className="keys" role="dialog" aria-label="Pintasan keyboard">
             <table>

@@ -1,8 +1,11 @@
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { type Lang, PatientSummary } from "../components/PatientSummary";
 import { MeasureTable } from "../components/MeasureTable";
 import { SpaceSummary } from "../components/SpaceSummary";
-import { useStore, useTask } from "../hooks";
+import { useCsvStyle, useStore, useTask } from "../hooks";
+import { CsvStyleSelect } from "../components/CsvStyleSelect";
+import { downloadBlob, downloadCsv, fileStem, renderTracingPng, visitRows } from "../lib/export";
+import { getImage } from "../lib/storage";
 import { aiErrorMessage, aiReport } from "../lib/ai";
 import { analyse, type Analysis } from "../lib/derive";
 import { type Diagnosis, type Finding, diagnose } from "../lib/diagnosis";
@@ -58,6 +61,34 @@ function caseSummary(p: Patient, v: Visit, a: Analysis, d: Diagnosis): string {
   return lines.join("\n");
 }
 
+/** The traced cephalogram as a PNG, redrawn when the landmarks change. */
+function useTracingPng(visit: Visit): { blob: Blob | null; url: string | null } {
+  const [out, setOut] = useState<{ blob: Blob | null; url: string | null }>({ blob: null, url: null });
+  const imgId = visit.ceph.imageId ?? visit.images.find((i) => i.kind === "ceph")?.id;
+  const lm = visit.ceph.landmarks;
+  useEffect(() => {
+    let alive = true;
+    let url: string | null = null;
+    if (!imgId || Object.keys(lm).length === 0) {
+      setOut({ blob: null, url: null });
+      return;
+    }
+    (async () => {
+      const img = await getImage(imgId);
+      if (!img || !alive) return;
+      const blob = await renderTracingPng(img, lm);
+      if (!alive) return;
+      url = URL.createObjectURL(blob);
+      setOut({ blob, url });
+    })().catch(() => alive && setOut({ blob: null, url: null }));
+    return () => {
+      alive = false;
+      if (url) URL.revokeObjectURL(url);
+    };
+  }, [imgId, lm]);
+  return out;
+}
+
 export function AnalysisTab() {
   const { patient, visit, settings, apiKey, updateVisit } = useStore();
   const a = useMemo(() => analyse(patient, visit, settings), [patient, visit, settings]);
@@ -65,6 +96,9 @@ export function AnalysisTab() {
   const ai = useTask();
   const [view, setView] = useState<"clinician" | "patient">("clinician");
   const [lang, setLang] = useState<Lang>("id");
+
+  const [csvStyle, setCsvStyle] = useCsvStyle();
+  const tracing = useTracingPng(visit);
 
   const decisionClass = d.decision === "extraction" || d.decision === "surgical opinion" ? "bad" : d.decision === "borderline" ? "warn" : "";
 
@@ -87,7 +121,12 @@ export function AnalysisTab() {
             </select>
           )}
         </div>
-        <button type="button" onClick={() => window.print()}>Cetak atau simpan PDF</button>
+        <div className="row">
+          <CsvStyleSelect value={csvStyle} onChange={setCsvStyle} />
+          <button type="button" onClick={() => downloadCsv(`${fileStem(patient, visit)}_pengukuran.csv`, visitRows(patient, visit, a), csvStyle)}>Unduh CSV pengukuran</button>
+          <button type="button" disabled={!tracing.blob} title={tracing.blob ? undefined : "Butuh sefalogram dengan titik tracing"} onClick={() => tracing.blob && downloadBlob(`${fileStem(patient, visit)}_tracing.png`, tracing.blob)}>Unduh gambar tracing</button>
+          <button type="button" className="primary" onClick={() => window.print()}>Cetak atau simpan PDF</button>
+        </div>
       </div>
       {view === "patient" ? (
         <PatientSummary patient={patient} visit={visit} a={a} d={d} lang={lang} />
@@ -162,6 +201,13 @@ export function AnalysisTab() {
           );
         })}
       </section>
+
+      {tracing.url && (
+        <section className="panel stack tracing-figure">
+          <h2>Tracing sefalogram</h2>
+          <img src={tracing.url} alt={`Sefalogram ${visit.label} dengan ${Object.keys(visit.ceph.landmarks).length} titik tracing dan garis referensi`} />
+        </section>
+      )}
 
       <div className="grid2">
         <section className="panel">
