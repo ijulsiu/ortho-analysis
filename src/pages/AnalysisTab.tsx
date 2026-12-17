@@ -1,4 +1,5 @@
-import { useMemo } from "react";
+import { useMemo, useState } from "react";
+import { type Lang, PatientSummary } from "../components/PatientSummary";
 import { MeasureTable } from "../components/MeasureTable";
 import { SpaceSummary } from "../components/SpaceSummary";
 import { useStore, useTask } from "../hooks";
@@ -6,6 +7,7 @@ import { aiErrorMessage, aiReport } from "../lib/ai";
 import { analyse, type Analysis } from "../lib/derive";
 import { type Diagnosis, type Finding, diagnose } from "../lib/diagnosis";
 import { toothName } from "../lib/teeth";
+import { presetOf } from "../lib/ceph/norms";
 import type { Patient, Visit } from "../lib/types";
 
 const DOMAINS: Finding["domain"][] = ["Skeletal", "Vertical", "Dental", "Transverse", "Soft tissue", "Space", "Growth", "Radiographic"];
@@ -48,6 +50,8 @@ export function AnalysisTab() {
   const a = useMemo(() => analyse(patient, visit, settings), [patient, visit, settings]);
   const d = useMemo(() => diagnose(patient, visit, a), [patient, visit, a]);
   const ai = useTask();
+  const [view, setView] = useState<"clinician" | "patient">("clinician");
+  const [lang, setLang] = useState<Lang>("id");
 
   const decisionClass = d.decision === "extraction" || d.decision === "surgical opinion" ? "bad" : d.decision === "borderline" ? "warn" : "";
 
@@ -59,9 +63,23 @@ export function AnalysisTab() {
 
   return (
     <div className="stack report">
-      <div className="row noprint" style={{ justifyContent: "flex-end" }}>
+      <div className="row noprint" style={{ justifyContent: "space-between" }}>
+        <div className="row" role="group" aria-label="Report type">
+          <button type="button" aria-pressed={view === "clinician"} className={view === "clinician" ? "primary" : ""} onClick={() => setView("clinician")}>Clinician report</button>
+          <button type="button" aria-pressed={view === "patient"} className={view === "patient" ? "primary" : ""} onClick={() => setView("patient")}>Patient summary</button>
+          {view === "patient" && (
+            <select aria-label="Summary language" value={lang} onChange={(e) => setLang(e.target.value as Lang)}>
+              <option value="id">Bahasa Indonesia</option>
+              <option value="en">English</option>
+            </select>
+          )}
+        </div>
         <button type="button" onClick={() => window.print()}>Print or save as PDF</button>
       </div>
+      {view === "patient" ? (
+        <PatientSummary patient={patient} visit={visit} a={a} d={d} lang={lang} />
+      ) : (
+      <>
 
       <section className="panel stack">
         <h4>Diagnosis</h4>
@@ -135,6 +153,10 @@ export function AnalysisTab() {
       <div className="grid2">
         <section className="panel">
           <h2>Cephalometric analysis</h2>
+          <p className="small muted">
+            Norms: {presetOf(settings).label}
+            {Object.keys(settings.normOverrides).length > 0 && `, ${Object.keys(settings.normOverrides).length} of your overrides`}. Change in Settings.
+          </p>
           <MeasureTable results={a.ceph} />
         </section>
         <section className="panel">
@@ -161,6 +183,8 @@ export function AnalysisTab() {
           <p className="muted">No AI review for this visit.</p>
         )}
       </section>
+      </>
+      )}
     </div>
   );
 }

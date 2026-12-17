@@ -1,5 +1,6 @@
 import { useState } from "react";
 import { MEASURES } from "../lib/ceph/analyses";
+import { NORM_PRESETS, presetOf } from "../lib/ceph/norms";
 import { MODELS } from "../lib/ai";
 import { exportBackup, importBackup, setApiKey } from "../lib/storage";
 import type { AppData, Settings } from "../lib/types";
@@ -17,6 +18,7 @@ export function SettingsPage({ data, apiKey, onApiKey, onReplace, onSettings }: 
   const [msg, setMsg] = useState<string | null>(null);
   const [err, setErr] = useState<string | null>(null);
   const s = data.settings;
+  const preset = presetOf(s);
 
   const download = async () => {
     const blob = await exportBackup(data);
@@ -31,11 +33,11 @@ export function SettingsPage({ data, apiKey, onApiKey, onReplace, onSettings }: 
   const setNorm = (id: string, field: "mean" | "sd", value: string) => {
     const next = structuredClone(s);
     const m = MEASURES.find((x) => x.id === id)!;
-    const base = next.normOverrides[id] ?? m.norm({ lm: {}, mmPerPx: 1, sex: "female", ageYears: 16 }) ?? { mean: 0, sd: 1 };
+    const base = next.normOverrides[id] ?? preset.values[id] ?? m.norm({ lm: {}, mmPerPx: 1, sex: "female", ageYears: 16 }) ?? { mean: 0, sd: 1 };
     if (value === "") {
       delete next.normOverrides[id];
     } else {
-      next.normOverrides[id] = { ...base, [field]: +value };
+      next.normOverrides[id] = { mean: base.mean, sd: base.sd, [field]: +value };
     }
     onSettings(next);
   };
@@ -106,16 +108,25 @@ export function SettingsPage({ data, apiKey, onApiKey, onReplace, onSettings }: 
 
       <section className="panel stack">
         <h1>Cephalometric norms</h1>
-        <p className="muted">
-          Defaults are the published values of each analysis (largely Caucasian samples). Enter population-specific norms, for example Deutero-Malay values,
-          to override. Leave blank to use the default.
+        <label className="field" style={{ maxWidth: 360 }}>
+          <span>Norm set</span>
+          <select value={preset.id} onChange={(e) => onSettings({ ...s, normPreset: e.target.value })}>
+            {NORM_PRESETS.map((p) => (
+              <option key={p.id} value={p.id}>{p.label}</option>
+            ))}
+          </select>
+        </label>
+        <p className="muted">{preset.description}</p>
+        <p className="muted small">
+          The Mean and SD columns override the norm set for one measure. Leave them blank to use the set. Overrides are saved in this browser and in backups.
         </p>
         <table>
           <thead>
             <tr>
               <th>Measure</th>
               <th>Analysis</th>
-              <th className="r">Default</th>
+              <th className="r">In use</th>
+              <th>Source</th>
               <th className="r">Mean</th>
               <th className="r">SD</th>
             </tr>
@@ -124,12 +135,16 @@ export function SettingsPage({ data, apiKey, onApiKey, onReplace, onSettings }: 
             {MEASURES.map((m) => {
               const def = m.norm({ lm: {}, mmPerPx: 1, sex: "female", ageYears: 16 });
               const ov = s.normOverrides[m.id];
+              const pv = preset.values[m.id];
               const dynamic = m.id === "Co-Gn" || m.id === "MMdiff" || m.id === "LAFH";
               return (
                 <tr key={m.id}>
                   <td>{m.label}</td>
                   <td className="muted">{m.group}</td>
-                  <td className="r num">{dynamic ? "from Co–A" : def ? `${def.mean} ± ${def.sd}${m.unit}` : "none"}</td>
+                  <td className="r num">
+                    {ov ? `${ov.mean} ± ${ov.sd}${m.unit}` : pv ? `${pv.mean} ± ${pv.sd}${m.unit}` : dynamic ? "from Co–A" : def ? `${def.mean} ± ${def.sd}${m.unit}` : "none"}
+                  </td>
+                  <td className="small muted" style={{ maxWidth: 260 }}>{ov ? "Your override" : pv ? pv.source : "Published default"}</td>
                   <td className="r">
                     <input type="number" step="0.1" aria-label={`${m.label} mean`} value={ov?.mean ?? ""} onChange={(e) => setNorm(m.id, "mean", e.target.value)} />
                   </td>

@@ -93,6 +93,8 @@ export interface CephForSpace {
   FMA?: number | null;
   FMIA?: number | null;
   "U1-NA-mm"?: number | null;
+  /** target U1–NA distance, mm (default 4, Steiner) */
+  u1naTarget?: number;
   "L1-APog"?: number | null;
 }
 
@@ -163,10 +165,11 @@ export function archSpace(arch: Arch, input: ArchInput, ceph: CephForSpace = {})
       });
     }
   } else if (ceph["U1-NA-mm"] != null) {
-    const excess = ceph["U1-NA-mm"] - 4;
+    const target = ceph.u1naTarget ?? 4;
+    const excess = ceph["U1-NA-mm"] - target;
     const within = Math.abs(excess) <= 1;
     items.push({
-      label: "Upper incisor position (to U1–NA 4 mm)",
+      label: `Upper incisor position (to U1–NA ${target} mm)`,
       mm: within ? 0 : -excess * 2,
       note: within
         ? `U1–NA ${ceph["U1-NA-mm"].toFixed(1)} mm, within 1 mm of target: no correction.`
@@ -218,4 +221,112 @@ export function tanakaJohnston(widths: Widths): { upper: number; lower: number }
   const li = sumWidths(widths, INCISORS.lower);
   if (li.missing.length) return null;
   return { upper: li.sum / 2 + 11, lower: li.sum / 2 + 10.5 };
+}
+
+export interface IprContact {
+  /** the two teeth sharing the contact, mesial-to-distal order not implied */
+  teeth: [number, number];
+  /** enamel to remove at this contact, both surfaces together, mm */
+  mm: number;
+}
+
+export interface BoltonPlan {
+  part: "anterior" | "overall";
+  /** arch with the excess tooth material, where IPR is done */
+  arch: Arch;
+  excess: number;
+  contacts: IprContact[];
+  iprTotal: number;
+  /** excess left after the suggested IPR */
+  residual: number;
+  /** add material to the other arch instead of, or as well as, IPR */
+  buildUp: { teeth: number[]; mm: number; text: string } | null;
+  notes: string[];
+}
+
+/** Contacts that IPR may reach, with a conservative per-contact maximum (both surfaces, mm). */
+function contactCaps(arch: Arch, part: "anterior" | "overall"): { teeth: [number, number]; cap: number }[] {
+  const t = MOLAR_TO_MOLAR[arch];
+  const kind = (n: number) => {
+    const u = n % 10;
+    return u <= 2 ? "incisor" : u === 3 ? "canine" : u <= 5 ? "premolar" : "molar";
+  };
+  const out: { teeth: [number, number]; cap: number }[] = [];
+  for (let i = 0; i < t.length - 1; i++) {
+    const a = t[i];
+    const b = t[i + 1];
+    const ka = kind(a);
+    const kb = kind(b);
+    const anterior = ka !== "premolar" && ka !== "molar" && kb !== "premolar" && kb !== "molar";
+    if (part === "anterior") {
+      // inside the canine-to-canine segment, plus the distal surface of each canine (one surface only)
+      if (anterior) out.push({ teeth: [a, b], cap: 0.5 });
+      else if (ka === "canine" || kb === "canine") out.push({ teeth: [a, b], cap: 0.3 });
+    } else if (!anterior) {
+      // overall plans use the posterior contacts, distal of canine to mesial of first molar
+      const cap = ka === "canine" || kb === "canine" ? 0.6 : 0.8;
+      out.push({ teeth: [a, b], cap: ka === "molar" || kb === "molar" ? 0.6 : cap });
+    }
+  }
+  return out;
+}
+
+const round05 = (n: number) => Math.round(n * 20) / 20;
+
+/**
+ * Suggest interproximal reduction for a Bolton discrepancy.
+ * Caps: about half the proximal enamel, 0.25 mm a surface on incisors, more on canines and premolars.
+ * The anterior plan runs first; the overall plan only treats what the anterior IPR leaves.
+ */
+export function boltonPlans(widths: Widths, b: BoltonResult, threshold = 1.5): BoltonPlan[] {
+  const plans: BoltonPlan[] = [];
+  let anteriorIpr: { arch: Arch; mm: number } | null = null;
+  const make = (part: "anterior" | "overall", p: BoltonPart, already: number): BoltonPlan | null => {
+    if (!p.excessArch) return null;
+    const excess = p.excess - already;
+    if (excess < threshold) return null;
+    const arch = p.excessArch;
+    const caps = contactCaps(arch, part);
+    const capacity = caps.reduce((s, c) => s + c.cap, 0);
+    const share = Math.min(1, excess / capacity);
+    const contacts = caps.map((c) => ({ teeth: c.teeth, mm: round05(c.cap * share) })).filter((c) => c.mm > 0);
+    const iprTotal = contacts.reduce((s, c) => s + c.mm, 0);
+    const residual = Math.max(0, excess - iprTotal);
+    const notes: string[] = [];
+    const other: Arch = arch === "upper" ? "lower" : "upper";
+    let buildUp: BoltonPlan["buildUp"] = null;
+    const laterals = other === "upper" ? [12, 22] : [];
+    const small = laterals.filter((t) => (widths[t] ?? 99) < 6);
+    if (small.length) {
+      const mm = small.reduce((s, t) => s + (6.5 - (widths[t] ?? 6.5)), 0);
+      buildUp = {
+        teeth: small,
+        mm,
+        text: `Upper lateral incisor${small.length > 1 ? "s" : ""} ${small.join(" and ")} under 6 mm wide. Composite build-up to about 6.5 mm adds ${mm.toFixed(1)} mm to the upper arch and may replace part of the IPR.`,
+      };
+    }
+    if (residual > 0.2) {
+      notes.push(`IPR at these limits leaves ${residual.toFixed(1)} mm.`);
+      if (arch === "lower" && part === "anterior" && p.excess >= 3) {
+        notes.push("A lower anterior excess this large is a classic indication for extracting one lower incisor, if the lower arch is also crowded.");
+      } else {
+        notes.push(`Consider adding material to the ${other} arch, or finish with a little more overjet and overbite.`);
+      }
+    }
+    notes.push("Measure enamel thickness on a radiograph before IPR, polish and apply fluoride after, and space it over several visits.");
+    return { part, arch, excess, contacts, iprTotal, residual, buildUp, notes };
+  };
+  if (b.anterior) {
+    const plan = make("anterior", b.anterior, 0);
+    if (plan) {
+      plans.push(plan);
+      anteriorIpr = { arch: plan.arch, mm: plan.iprTotal };
+    }
+  }
+  if (b.overall) {
+    const already = anteriorIpr && anteriorIpr.arch === b.overall.excessArch ? anteriorIpr.mm : 0;
+    const plan = make("overall", b.overall, already);
+    if (plan) plans.push(plan);
+  }
+  return plans;
 }

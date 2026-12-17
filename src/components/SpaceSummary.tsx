@@ -1,5 +1,5 @@
 import type { Analysis } from "../lib/derive";
-import type { ArchSpace, BoltonPart } from "../lib/space";
+import { type ArchSpace, type BoltonPart, boltonPlans } from "../lib/space";
 
 const sign = (n: number) => `${n > 0 ? "+" : ""}${n.toFixed(1)}`;
 
@@ -43,6 +43,7 @@ function BoltonRow({ name, p }: { name: string; p: BoltonPart | null }) {
 
 export function SpaceSummary({ analysis }: { analysis: Analysis }) {
   const { upper, lower, bolton, pont } = analysis;
+  const plans = boltonPlans(analysis.widths, bolton);
   return (
     <div className="stack">
       <h3>Space analysis</h3>
@@ -56,6 +57,21 @@ export function SpaceSummary({ analysis }: { analysis: Analysis }) {
             <BoltonRow name="Anterior (3–3)" p={bolton.anterior} />
           </tbody>
         </table>
+        {plans.map((pl) => (
+          <div key={pl.part} className="callout stack" style={{ marginTop: 8 }}>
+            <b>
+              {pl.part === "anterior" ? "Anterior" : "Overall"} correction: {pl.excess.toFixed(1)} mm {pl.arch} excess
+            </b>
+            <div className="small">Suggested IPR in the {pl.arch} arch, {pl.iprTotal.toFixed(2)} mm in total:</div>
+            <ul className="small" style={{ margin: 0 }}>
+              {pl.contacts.map((c) => (
+                <li key={c.teeth.join("-")} className="num">{c.teeth.join("/")}: {c.mm.toFixed(2)} mm</li>
+              ))}
+            </ul>
+            {pl.buildUp && <div className="small">{pl.buildUp.text}</div>}
+            {pl.notes.map((n) => <div key={n} className="small muted">{n}</div>)}
+          </div>
+        ))}
       </div>
       {pont && (
         <div>

@@ -1,3 +1,4 @@
+import type { SimInput } from "./simulate";
 import type { Pt } from "./geometry";
 import type { Norm, Sex } from "./ceph/analyses";
 import type { ToothStatus } from "./teeth";
@@ -161,11 +162,15 @@ export interface Visit {
   pano: Pano;
   log: TreatmentLog;
   aiReport?: { text: string; createdAt: string; model: string };
+  /** treatment simulation settings for this visit */
+  sim?: SimInput & { option?: string };
 }
 
 export interface Settings {
   model: string;
   normOverrides: Record<string, Norm>;
+  /** id of a NORM_PRESETS entry; missing means the published defaults */
+  normPreset?: string;
 }
 
 export interface AppData {

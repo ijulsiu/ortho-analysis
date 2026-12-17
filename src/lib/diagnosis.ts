@@ -29,6 +29,8 @@ export interface Diagnosis {
   verticalPattern: "normodivergent" | "hyperdivergent" | "hypodivergent" | null;
   angle: string | null;
   growth: string;
+  /** true while meaningful growth remains, null when unknown */
+  growing: boolean | null;
   findings: Finding[];
   decision: Decision;
   decisionReasons: string[];
@@ -551,6 +553,7 @@ export function diagnose(patient: Patient, visit: Visit, a: Analysis): Diagnosis
     verticalPattern: vert.pattern,
     angle,
     growth: growth.text,
+    growing: growth.growing,
     findings,
     decision,
     decisionReasons: reasons,

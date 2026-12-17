@@ -1,3 +1,4 @@
+import { effectiveNorms } from "./ceph/norms";
 import { dist, smoothCurveLength } from "./geometry";
 import { type CephContext, type MeasureResult, evaluate, resultMap } from "./ceph/analyses";
 import { type ArchSpace, type BoltonResult, type PontResult, type Widths, archSpace, bolton, pont } from "./space";
@@ -66,7 +67,8 @@ export function analyse(patient: Patient, visit: Visit, settings: Settings): Ana
   const age = ageAt(patient, visit.date);
   const scale = mmPerPx(visit.ceph.calibration);
   const ctx: CephContext = { lm: visit.ceph.landmarks, mmPerPx: scale, sex: patient.sex, ageYears: age };
-  const ceph = evaluate(ctx, settings.normOverrides);
+  const norms = effectiveNorms(settings);
+  const ceph = evaluate(ctx, norms);
   const v = resultMap(ceph);
   const upperW = archWidths(visit.models.upper);
   const lowerW = archWidths(visit.models.lower);
@@ -76,7 +78,7 @@ export function analyse(patient: Patient, visit: Visit, settings: Settings): Ana
   for (const t of MOLAR_TO_MOLAR.lower) widths[t] = lowerW[t];
   for (const t of [37, 38, 47, 48]) widths[t] = lowerW[t];
   const lowerM = visit.models.lower;
-  const upper = archSpace("upper", { widths, archPerimeter: archPerimeter(visit.models.upper) }, { "U1-NA-mm": v["U1-NA-mm"] });
+  const upper = archSpace("upper", { widths, archPerimeter: archPerimeter(visit.models.upper) }, { "U1-NA-mm": v["U1-NA-mm"], u1naTarget: norms["U1-NA-mm"]?.mean });
   const lower = archSpace(
     "lower",
     { widths, archPerimeter: archPerimeter(lowerM), speeLeft: lowerM.speeLeft, speeRight: lowerM.speeRight },

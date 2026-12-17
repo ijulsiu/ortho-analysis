@@ -9,6 +9,7 @@ import { ClinicalTab } from "./pages/ClinicalTab";
 import { PanoTab } from "./pages/PanoTab";
 import { AnalysisTab } from "./pages/AnalysisTab";
 import { ProgressTab } from "./pages/ProgressTab";
+import { SimulationTab } from "./pages/SimulationTab";
 import { SettingsPage } from "./pages/SettingsPage";
 import { PatientForm } from "./pages/PatientForm";
 
@@ -19,6 +20,7 @@ const TABS = [
   ["clinical", "Clinical exam"],
   ["pano", "Panoramic"],
   ["analysis", "Diagnosis & plan"],
+  ["sim", "Simulation"],
   ["progress", "Progress"],
 ] as const;
 type Tab = (typeof TABS)[number][0];
@@ -218,6 +220,7 @@ export default function App() {
             </div>
             <div role="tabpanel">
               {tab === "records" && <RecordsTab />}
+              {tab === "sim" && <SimulationTab />}
               {tab === "ceph" && <CephTab />}
               {tab === "models" && <ModelsTab />}
               {tab === "clinical" && <ClinicalTab />}

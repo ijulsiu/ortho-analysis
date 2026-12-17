@@ -24,14 +24,17 @@ Everything stays in the browser that opens the app (IndexedDB). Nothing is uploa
 3. **Cephalometric**: calibrate on the ruler (click two marks, type the distance), then place the 33 landmarks. The list shows which are missing; click a landmark to re-place it. Drag a point to adjust it, arrow keys nudge the selected point.
 4. **Tooth size & space**: on the occlusal photos (or with caliper values typed in), click mesial and distal contact points for 16 to 26 and 46 to 36, trace the arch perimeter, and add the curve of Spee depths. Typed caliper widths override photo widths.
 5. **Clinical exam** and **Panoramic**: molar and canine class, overjet, overbite, midlines, function, tooth status chart.
-6. **Diagnosis & plan**: skeletal class (ANB and Wits), vertical pattern, Angle class, space per arch, Bolton, extraction decision with the teeth to extract and anchorage advice. Print or save as PDF.
-7. **Progress**: add a visit per appointment. The tab logs wires and elastics, charts key measures over time, superimposes tracings on SN and compares photos side by side.
+6. **Diagnosis & plan**: skeletal class (ANB and Wits), vertical pattern, Angle class, space per arch, Bolton with a suggested IPR plan per contact, extraction decision with the teeth to extract and anchorage advice. Switch to **Patient summary** for a plain-language printout in Bahasa Indonesia or English. Print or save as PDF.
+7. **Simulation**: move the upper and lower incisors (tipping or bodily), pick an extraction pattern, and see the predicted incisor angles, lip position to the E-line, overjet and the space left over in each arch. Lip response ratios are editable.
+8. **Progress**: add a visit per appointment. The tab logs wires and elastics, charts key measures over time, superimposes tracings on SN and compares photos side by side.
 
 ## Analyses included
 
 Steiner, Downs, Tweed (FMA, IMPA, FMIA), McNamara, Wits, Jarabak and Björk, dental and soft tissue (E-line, nasolabial angle, soft tissue convexity). Space: arch length discrepancy, curve of Spee, incisor position (Tweed head plate for the lower arch, U1 to NA for the upper), Bolton overall and anterior, Pont's index.
 
-Default norms are published Caucasian values. Edit any mean and SD under **Settings & backup** to use norms for your population (for example Deutero-Malay values).
+Default norms are published values, mostly from Caucasian samples. Under **Settings & backup**, the norm set can be switched to **Deutero-Malay (partial)**. Only SNA, SNB, ANB and the interincisal angle change in this set; every value shows its source. Check those values against the original papers, and type your department's full table into the Mean and SD override columns. Overrides apply on top of the set.
+
+The Cephalometric tab has a CVM stage guide (Baccetti 2005) next to the stage selector.
 
 ## AI (optional)
 

@@ -151,3 +151,60 @@ describe("diagnosis", () => {
     expect(d.dataGaps.length).toBeGreaterThan(3);
   });
 });
+
+describe("norm presets", () => {
+  it("applies the preset, then user overrides on top", async () => {
+    const { effectiveNorms, normOrigin } = await import("./ceph/norms");
+    const s = { model: "m", normPreset: "deutero-malay", normOverrides: { SNB: { mean: 81, sd: 3 } } };
+    const n = effectiveNorms(s);
+    expect(n.SNA.mean).toBeCloseTo(83.2);
+    expect(n.SNB.mean).toBe(81);
+    expect(normOrigin("SNA", s)).toBe("preset");
+    expect(normOrigin("SNB", s)).toBe("override");
+    expect(normOrigin("FMA", s)).toBe("default");
+    expect(effectiveNorms({ model: "m", normOverrides: {} })).toEqual({});
+  });
+});
+
+describe("Bolton IPR plan", () => {
+  it("spreads a lower anterior excess over the anterior contacts within the caps", async () => {
+    const { boltonPlans } = await import("./space");
+    const w: Record<number, number> = { 13: 7.5, 12: 6.5, 11: 8.5, 21: 8.5, 22: 6.5, 23: 7.5, 43: 7, 42: 6.2, 41: 5.6, 31: 5.6, 32: 6.2, 33: 7 };
+    const b = bolton(w);
+    expect(b.anterior!.excessArch).toBe("lower");
+    const plans = boltonPlans(w, b);
+    const ant = plans.find((p) => p.part === "anterior")!;
+    expect(ant.arch).toBe("lower");
+    expect(ant.contacts.every((c) => c.mm <= 0.5)).toBe(true);
+    expect(ant.iprTotal).toBeCloseTo(ant.excess, 0);
+    expect(ant.residual).toBeLessThan(0.2);
+  });
+
+  it("suggests nothing for a balanced ratio", async () => {
+    const { boltonPlans } = await import("./space");
+    const w: Record<number, number> = { 13: 7.5, 12: 6.5, 11: 8.5, 21: 8.5, 22: 6.5, 23: 7.5, 43: 6.7, 42: 5.9, 41: 5.3, 31: 5.3, 32: 5.9, 33: 6.7 };
+    expect(boltonPlans(w, bolton(w))).toEqual([]);
+  });
+});
+
+describe("treatment simulation", () => {
+  const lm: Landmarks = { ...synthetic(), UIT: { x: 75, y: 90 }, UIA: { x: 60, y: 60 } };
+
+  it("bodily retraction moves tip and apex by the same amount along FH", async () => {
+    const { simulate } = await import("./simulate");
+    const out = simulate(lm, 0.5, { u1: -3, u1Mode: "bodily", l1: 0, l1Mode: "tip", upperLipRatio: 0.5, lowerLipRatio: 0.7 });
+    expect(out.UIT!.x).toBeCloseTo(69, 5);
+    expect(out.UIA!.x).toBeCloseTo(54, 5);
+  });
+
+  it("controlled tipping keeps the apex and moves the tip the planned distance", async () => {
+    const { simulate } = await import("./simulate");
+    const out = simulate(lm, 1, { u1: -4, u1Mode: "tip", l1: 2, l1Mode: "tip", upperLipRatio: 0.5, lowerLipRatio: 0.7 });
+    expect(out.UIA).toEqual(lm.UIA);
+    expect(out.UIT!.x - lm.UIT!.x).toBeCloseTo(-4, 3);
+    expect(out.LIT!.x - lm.LIT!.x).toBeCloseTo(2, 3);
+    const before = evaluate({ lm, mmPerPx: 1, sex: "female", ageYears: 16 }).find((r) => r.def.id === "IMPA")!.value!;
+    const after = evaluate({ lm: out, mmPerPx: 1, sex: "female", ageYears: 16 }).find((r) => r.def.id === "IMPA")!.value!;
+    expect(after).toBeGreaterThan(before);
+  });
+});

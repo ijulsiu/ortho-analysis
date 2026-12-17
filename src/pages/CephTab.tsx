@@ -1,6 +1,7 @@
 import { useMemo, useState } from "react";
 import { ImageCanvas, type CanvasLine, type CanvasPoint } from "../components/ImageCanvas";
 import { MeasureTable } from "../components/MeasureTable";
+import { CvmGuide } from "../components/CvmGuide";
 import { useStore, useTask } from "../hooks";
 import { aiCephLandmarks, aiErrorMessage } from "../lib/ai";
 import { LANDMARKS, LANDMARK_BY_ID, TRACING_LINES, type LandmarkGroup } from "../lib/ceph/landmarks";
@@ -256,6 +257,7 @@ export function CephTab() {
               <option key={s} value={s}>{s}: {d}</option>
             ))}
           </select>
+          <CvmGuide value={ceph.cvm} onPick={(st) => updateVisit((v) => void (v.ceph.cvm = st))} />
         </section>
 
         <section className="panel">
