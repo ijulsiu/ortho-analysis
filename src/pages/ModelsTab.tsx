@@ -9,7 +9,7 @@ import { analyse, archPerimeter, archScale, archWidthMeasure, archWidths, perspe
 import { catmullRom, dist, type Pt } from "../lib/geometry";
 import { getImage } from "../lib/storage";
 import { type Arch, MOLAR_TO_MOLAR, segmentSum, toothName } from "../lib/teeth";
-import { IMAGE_KIND_LABEL, type ArchModel } from "../lib/types";
+import { ARCH_IMAGE_KINDS, IMAGE_KIND_LABEL, type ArchModel } from "../lib/types";
 
 type Mode = "calibrate" | "teeth" | "perimeter" | "canine" | "premolar" | "molar";
 type WidthKind = "canine" | "premolar" | "molar";
@@ -24,21 +24,38 @@ export function ModelsTab() {
   const hover = useHoverGuide();
   const model = visit.models[arch];
   const teeth = MOLAR_TO_MOLAR[arch];
-  const occlusalKind = arch === "upper" ? "occlusal-upper" : "occlusal-lower";
+  const archKinds = ARCH_IMAGE_KINDS[arch];
+  const [modelKind, occlusalKind] = archKinds;
   const photos = visit.images.filter((i) => i.kind !== "ceph" && i.kind !== "pano");
-  const candidates = [...photos.filter((i) => i.kind === occlusalKind), ...photos.filter((i) => i.kind !== occlusalKind)];
-  const img = visit.images.find((i) => i.id === model.imageId) ?? photos.find((i) => i.kind === occlusalKind);
+  // study-cast photos first, then intraoral occlusal photos, then anything else
+  const rank = (k: string) => (archKinds.indexOf(k as (typeof archKinds)[number]) + 3) % 3;
+  const candidates = [...photos].sort((a, b) => rank(a.kind) - rank(b.kind));
+  const img = visit.images.find((i) => i.id === model.imageId) ?? candidates.find((i) => archKinds.includes(i.kind));
+  const isCast = img?.kind === modelKind;
   const scaleInfo = archScale(model);
   const scale = scaleInfo?.k ?? null;
   const persp = perspectiveCheck(model, arch);
   const [showAll, setShowAll] = useState(false);
   const [showCaliper, setShowCaliper] = useState(Object.keys(model.manualWidths).length > 0);
-  const pickImage = (id: string) =>
+  const traced = Object.keys(model.points).length > 0 || model.perimeterPoints.length > 0 || Object.keys(model.widthPoints).length > 0 || !!model.calibration.p1;
+  const pickImage = (id: string) => {
+    // traced points are pixel positions on one image; they mean nothing on another
+    const reset = traced && id !== model.imageId;
+    if (reset && !window.confirm("Titik yang sudah ditrace pada foto ini (gigi, perimeter, lebar lengkung, kalibrasi) akan dihapus karena tidak berlaku di foto lain. Lanjutkan?")) return;
     updateVisit((v) => {
-      v.models[arch].imageId = id;
+      const m = v.models[arch];
+      if (reset) {
+        m.points = {};
+        m.perimeterPoints = [];
+        m.widthPoints = {};
+        m.calibration = { mm: m.calibration.mm };
+        m.aiUnreviewed = [];
+      }
+      m.imageId = id;
       const im = v.images.find((i) => i.id === id);
-      if (im && !im.kind.startsWith("occlusal")) im.kind = occlusalKind;
+      if (im && !archKinds.includes(im.kind)) im.kind = occlusalKind;
     });
+  };
   const widths = archWidths(model);
   const perimeter = archPerimeter(model);
   const analysis = useMemo(() => analyse(patient, visit, settings), [patient, visit, settings]);
@@ -178,7 +195,7 @@ export function ModelsTab() {
         </div>
         {img && candidates.length > 1 && (
           <label className="field">
-            <span>Foto oklusal {arch === "upper" ? "rahang atas" : "rahang bawah"}</span>
+            <span>Foto untuk tracing {arch === "upper" ? "rahang atas" : "rahang bawah"}</span>
             <select value={img.id} onChange={(e) => pickImage(e.target.value)}>
               {candidates.map((c) => (
                 <option key={c.id} value={c.id}>{c.name} ({IMAGE_KIND_LABEL[c.kind]})</option>
@@ -228,19 +245,38 @@ export function ModelsTab() {
           <div className="viewer empty" style={{ overflow: "auto" }}>
             {photos.length ? (
               <div className="stack" style={{ padding: 16 }}>
-                <p>Foto mana yang merupakan foto oklusal {arch === "upper" ? "rahang atas" : "rahang bawah"}? Ukuran gigi ditrace pada foto ini.</p>
+                <p>
+                  Foto mana yang dipakai untuk {arch === "upper" ? "rahang atas" : "rahang bawah"}? Ukuran gigi ditrace pada foto ini. Foto model studi (cetakan) lebih
+                  akurat daripada foto oklusal intraoral; ubah jenisnya menjadi “{IMAGE_KIND_LABEL[modelKind]}” di tab Data & foto.
+                </p>
                 <div className="thumb-picks">
                   {photos.map((p) => <PhotoChoice key={p.id} img={p} onPick={() => pickImage(p.id)} />)}
                 </div>
               </div>
             ) : (
-              <p>Belum ada foto. Unggah foto oklusal {arch === "upper" ? "rahang atas" : "rahang bawah"} di tab Data & foto.</p>
+              <p>Belum ada foto. Unggah foto model studi atau foto oklusal {arch === "upper" ? "rahang atas" : "rahang bawah"} di tab Data & foto.</p>
             )}
           </div>
         )}
         <div className="side">
           <section className="panel stack">
             <h3>Skala foto</h3>
+            {img && !isCast && (
+              <p className="small muted">
+                Ini foto oklusal intraoral. Foto model studi (cetakan gigi) memberi ukuran lebih akurat: tanpa cermin, pipi, atau kamera miring. Bila ada, unggah dan pilih
+                di atas.
+              </p>
+            )}
+            <details>
+              <summary className="small">Cara memotret model studi</summary>
+              <ol className="small" style={{ margin: "6px 0 0", paddingLeft: 18 }}>
+                <li>Letakkan model dengan bidang oklusal sejajar meja (basis model rata).</li>
+                <li>Taruh penggaris milimeter di samping lengkung, setinggi bidang oklusal, bukan di meja.</li>
+                <li>Kamera tegak lurus tepat di atas lengkung, dari jarak 40–50 cm dengan zoom, agar molar dan insisif tidak terdistorsi.</li>
+                <li>Pencahayaan rata tanpa bayangan keras; latar polos gelap.</li>
+                <li>Satu foto untuk rahang atas dan satu untuk rahang bawah, seluruh gigi 6–6 terlihat.</li>
+              </ol>
+            </details>
             {scaleInfo ? (
               <p className="small">
                 <span className={`tag ${scaleInfo.source === "estimate" ? "mild" : "ok"}`}>

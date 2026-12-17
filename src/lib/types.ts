@@ -24,6 +24,8 @@ export type ImageKind =
   | "pano"
   | "occlusal-upper"
   | "occlusal-lower"
+  | "model-upper"
+  | "model-lower"
   | "intraoral-front"
   | "intraoral-right"
   | "intraoral-left"
@@ -38,6 +40,8 @@ export const IMAGE_KIND_LABEL: Record<ImageKind, string> = {
   pano: "Panoramik",
   "occlusal-upper": "Oklusal rahang atas",
   "occlusal-lower": "Oklusal rahang bawah",
+  "model-upper": "Model studi rahang atas",
+  "model-lower": "Model studi rahang bawah",
   "intraoral-front": "Intraoral depan",
   "intraoral-right": "Intraoral kanan",
   "intraoral-left": "Intraoral kiri",
@@ -46,6 +50,12 @@ export const IMAGE_KIND_LABEL: Record<ImageKind, string> = {
   "extraoral-profile": "Ekstraoral profil",
   "extraoral-45": "Ekstraoral 45°",
   other: "Lainnya",
+};
+
+/** Image kinds that can be traced for tooth widths, best first: a photo of the study cast has no mirror or cheek distortion. */
+export const ARCH_IMAGE_KINDS: Record<"upper" | "lower", ImageKind[]> = {
+  upper: ["model-upper", "occlusal-upper"],
+  lower: ["model-lower", "occlusal-lower"],
 };
 
 export interface ImageRef {

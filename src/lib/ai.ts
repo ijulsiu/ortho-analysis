@@ -230,7 +230,7 @@ export async function aiPhotoReview(
 ): Promise<{ clinical: Partial<Clinical>; notes: string }> {
   const content: Anthropic.Beta.BetaContentBlockParam[] = [];
   for (const ph of photos) {
-    content.push({ type: "text", text: `Photo: ${ph.kind}` });
+    content.push({ type: "text", text: `Photo: ${ph.kind}${ph.kind.startsWith("model") ? " (photo of the plaster study cast, occlusal view)" : ""}` });
     content.push(imageBlock(await prepare(ph.blob)));
   }
   const cls = { type: "string", enum: ["I", "II-half", "II-full", "III-half", "III-full", "unknown"] };

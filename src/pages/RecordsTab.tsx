@@ -2,7 +2,7 @@ import { useState } from "react";
 import { useImageUrl, useStore, useTask } from "../hooks";
 import { aiErrorMessage, aiPhotoReview } from "../lib/ai";
 import { deleteImage, getImage, putImage, uid } from "../lib/storage";
-import { IMAGE_KIND_LABEL, type Clinical, type ImageKind, type ImageRef } from "../lib/types";
+import { ARCH_IMAGE_KINDS, IMAGE_KIND_LABEL, type Clinical, type ImageKind, type ImageRef, type Visit } from "../lib/types";
 
 const KINDS = Object.keys(IMAGE_KIND_LABEL) as ImageKind[];
 
@@ -10,7 +10,32 @@ function guessKind(name: string): ImageKind {
   const n = name.toLowerCase();
   if (/ceph|lateral|sefalo|cepha/.test(n)) return "ceph";
   if (/pano|opg/.test(n)) return "pano";
+  if (/model|cetak|cast|gips|stone/.test(n)) {
+    if (/atas|upper|maks|max|\bra\b/.test(n)) return "model-upper";
+    if (/bawah|lower|mand|\brb\b/.test(n)) return "model-lower";
+  }
   return "other";
+}
+
+/**
+ * Use a new arch image for tooth-width tracing when the arch has none yet. A study-cast photo also
+ * replaces an intraoral occlusal photo, because the cast is the better source; it never replaces another cast.
+ */
+function assignArchImage(v: Visit, img: ImageRef) {
+  for (const arch of ["upper", "lower"] as const) {
+    const kinds = ARCH_IMAGE_KINDS[arch];
+    const rank = kinds.indexOf(img.kind);
+    if (rank < 0) continue;
+    const m = v.models[arch];
+    const cur = v.images.find((i) => i.id === m.imageId);
+    const curRank = cur ? kinds.indexOf(cur.kind) : -1;
+    if (!cur || curRank < 0 || (rank < curRank && !hasTracing(m))) m.imageId = img.id;
+  }
+}
+
+/** Points traced on one image do not transfer to another, so a traced image is kept. */
+function hasTracing(m: Visit["models"]["upper"]) {
+  return Object.keys(m.points).length > 0 || m.perimeterPoints.length > 0 || !!m.calibration.p1;
 }
 
 async function dims(file: Blob): Promise<{ width: number; height: number }> {
@@ -74,10 +99,7 @@ export function RecordsTab() {
         v.images.push(...added);
         const ceph = added.find((a) => a.kind === "ceph");
         if (ceph && !v.ceph.imageId) v.ceph.imageId = ceph.id;
-        const up = added.find((a) => a.kind === "occlusal-upper");
-        if (up && !v.models.upper.imageId) v.models.upper.imageId = up.id;
-        const lo = added.find((a) => a.kind === "occlusal-lower");
-        if (lo && !v.models.lower.imageId) v.models.lower.imageId = lo.id;
+        for (const a of added) assignArchImage(v, a);
       });
     } catch (e) {
       setUploadErr(e instanceof Error ? e.message : String(e));
@@ -86,7 +108,7 @@ export function RecordsTab() {
     }
   };
 
-  const photos = visit.images.filter((i) => i.kind.startsWith("intraoral") || i.kind.startsWith("extraoral") || i.kind.startsWith("occlusal"));
+  const photos = visit.images.filter((i) => i.kind.startsWith("intraoral") || i.kind.startsWith("extraoral") || i.kind.startsWith("occlusal") || i.kind.startsWith("model"));
 
   const reviewPhotos = () =>
     ai.run(async () => {
@@ -111,7 +133,8 @@ export function RecordsTab() {
       <section className="panel stack">
         <h2>Tambah data untuk {visit.label}</h2>
         <p className="muted small">
-          Unggah sefalogram lateral, panoramik, foto oklusal atau scan model studi (dengan penggaris terlihat), serta foto intraoral dan ekstraoral. Gambar tetap
+          Unggah sefalogram lateral, panoramik, foto model studi (cetakan gigi) atau foto oklusal (dengan penggaris terlihat), serta foto intraoral dan
+          ekstraoral. Untuk ukuran gigi, foto model studi lebih akurat daripada foto oklusal intraoral. Gambar tetap
           di browser ini.
         </p>
         <div className="row">
@@ -148,8 +171,7 @@ export function RecordsTab() {
                     const i = v.images.find((x) => x.id === img.id)!;
                     i.kind = k;
                     if (k === "ceph" && !v.ceph.imageId) v.ceph.imageId = img.id;
-                    if (k === "occlusal-upper" && !v.models.upper.imageId) v.models.upper.imageId = img.id;
-                    if (k === "occlusal-lower" && !v.models.lower.imageId) v.models.lower.imageId = img.id;
+                    assignArchImage(v, i);
                   })
                 }
                 onDelete={async () => {
