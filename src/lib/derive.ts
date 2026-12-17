@@ -1,7 +1,7 @@
 import { type AnbRule, anbRule, effectiveNorms } from "./ceph/norms";
 import { dist, smoothCurveLength } from "./geometry";
 import { type CephContext, type MeasureResult, evaluate, resultMap } from "./ceph/analyses";
-import { type ArchSpace, type BoltonResult, type CareyResult, type HowesResult, type PontResult, type Widths, archSpace, bolton, carey, howes, pont } from "./space";
+import { type ArchSpace, type BoltonResult, type CareyResult, type HowesResult, type MixedResult, type PontResult, type Widths, archSpace, bolton, carey, howes, mixedDentition, pont } from "./space";
 import type { ArchModel, Calibration, Patient, Settings, Visit } from "./types";
 import { ageAt } from "./types";
 import { evaluateFace } from "./face";
@@ -132,6 +132,8 @@ export interface Analysis {
   };
   howes: Record<Arch, HowesResult | null>;
   carey: CareyResult | null;
+  /** mixed dentition space analysis, when switched on for the visit */
+  mixed: MixedResult | null;
   /** landmark placements that look anatomically wrong */
   cephWarnings: SanityWarning[];
   /** soft tissue measures from the extraoral photos */
@@ -188,6 +190,7 @@ export function analyse(patient: Patient, visit: Visit, settings: Settings): Ana
       lower: howesFor(widths, "lower", lowerM, aw(lowerM).premolar),
     },
     carey: carey(lower.archDiscrepancy),
+    mixed: visit.mixedDentition ? mixedDentition(widths, visit.mixedDentition, { upper: upper.available, lower: lower.available }) : null,
     cephWarnings: cephSanity(visit.ceph.landmarks, scale, ceph),
     face: { profile: evaluateFace(visit, "profile", patient.sex, age), frontal: evaluateFace(visit, "frontal", patient.sex, age) },
   };

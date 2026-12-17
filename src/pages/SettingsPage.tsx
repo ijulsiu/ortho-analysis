@@ -27,6 +27,8 @@ export function SettingsPage({ data, apiKey, onApiKey, onReplace, onSettings }: 
     a.download = `ortho-analysis-backup-${new Date().toISOString().slice(0, 10)}.json`;
     a.click();
     URL.revokeObjectURL(a.href);
+    localStorage.setItem("ortho-last-backup", new Date().toISOString());
+    window.dispatchEvent(new Event("ortho-backup"));
     setMsg("Cadangan terunduh.");
   };
 

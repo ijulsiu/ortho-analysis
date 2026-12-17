@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useState } from "react";
 import { type Lang, PatientSummary } from "../components/PatientSummary";
 import { MeasureTable } from "../components/MeasureTable";
+import { PhotoMontage } from "../components/PhotoMontage";
 import { SpaceSummary } from "../components/SpaceSummary";
 import { useCsvStyle, useStore, useTask } from "../hooks";
 import { CsvStyleSelect } from "../components/CsvStyleSelect";
@@ -99,7 +100,7 @@ export function AnalysisTab({ onGo }: { onGo?: (g: DataGap) => void }) {
   const a = useMemo(() => analyse(patient, visit, settings), [patient, visit, settings]);
   const d = useMemo(() => diagnose(patient, visit, a), [patient, visit, a]);
   const ai = useTask();
-  const [view, setView] = useState<"clinician" | "patient">("clinician");
+  const [view, setView] = useState<"clinician" | "patient" | "montage">("clinician");
   const [lang, setLang] = useState<Lang>("id");
 
   const [csvStyle, setCsvStyle] = useCsvStyle();
@@ -119,6 +120,7 @@ export function AnalysisTab({ onGo }: { onGo?: (g: DataGap) => void }) {
         <div className="row" role="group" aria-label="Jenis laporan">
           <button type="button" aria-pressed={view === "clinician"} className={view === "clinician" ? "primary" : ""} onClick={() => setView("clinician")}>Laporan klinisi</button>
           <button type="button" aria-pressed={view === "patient"} className={view === "patient" ? "primary" : ""} onClick={() => setView("patient")}>Ringkasan untuk pasien</button>
+          <button type="button" aria-pressed={view === "montage"} className={view === "montage" ? "primary" : ""} onClick={() => setView("montage")}>Montase foto</button>
           {view === "patient" && (
             <select aria-label="Bahasa ringkasan" value={lang} onChange={(e) => setLang(e.target.value as Lang)}>
               <option value="id">Bahasa Indonesia</option>
@@ -133,7 +135,9 @@ export function AnalysisTab({ onGo }: { onGo?: (g: DataGap) => void }) {
           <button type="button" className="primary" onClick={() => window.print()}>Cetak atau simpan PDF</button>
         </div>
       </div>
-      {view === "patient" ? (
+      {view === "montage" ? (
+        <PhotoMontage patient={patient} visit={visit} a={a} tracingUrl={tracing.url} />
+      ) : view === "patient" ? (
         <PatientSummary patient={patient} visit={visit} a={a} d={d} lang={lang} />
       ) : (
       <>

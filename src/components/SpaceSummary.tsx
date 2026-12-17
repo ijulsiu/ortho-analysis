@@ -100,6 +100,25 @@ export function SpaceSummary({ analysis }: { analysis: Analysis }) {
           </table>
         </div>
       )}
+      {analysis.mixed && (
+        <div>
+          <h4>Analisis gigi bercampur ({analysis.mixed.method === "moyers" ? "Moyers 75%" : "Tanaka–Johnston"})</h4>
+          <p className="small">Jumlah lebar insisif bawah <b className="num">{analysis.mixed.lowerIncisorSum.toFixed(1)} mm</b>.</p>
+          <table>
+            <thead>
+              <tr><th></th><th className="r">Rahang atas</th><th className="r">Rahang bawah</th></tr>
+            </thead>
+            <tbody>
+              <tr><td>Prediksi 3+4+5 per sisi</td>{ARCHES.map((a) => <td key={a} className="r num">{fmtMm(analysis.mixed![a]?.predictedQuadrant)}</td>)}</tr>
+              <tr><td>Ruang dibutuhkan</td>{ARCHES.map((a) => <td key={a} className="r num">{fmtMm(analysis.mixed![a]?.required)}</td>)}</tr>
+              <tr><td>Ruang tersedia</td>{ARCHES.map((a) => <td key={a} className="r num">{fmtMm(analysis.mixed![a]?.available ?? undefined)}</td>)}</tr>
+              <tr><td>Diskrepansi</td>{ARCHES.map((a) => { const d = analysis.mixed![a]?.discrepancy; return <td key={a} className="r num"><b>{d != null ? `${sign(d)} mm` : "–"}</b></td>; })}</tr>
+            </tbody>
+          </table>
+          {analysis.mixed.note && <p className="small muted">{analysis.mixed.note}</p>}
+          <p className="small muted">Pada gigi bercampur, pakai diskrepansi ini; analisis ruang di atas menghitung gigi yang belum erupsi sebagai belum terukur.</p>
+        </div>
+      )}
       {(analysis.howes.upper || analysis.howes.lower) && (
         <div>
           <h4>Analisis Howes</h4>

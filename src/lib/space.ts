@@ -388,3 +388,65 @@ export function carey(lowerDiscrepancy: number | null): CareyResult | null {
   if (crowd <= 5) return { discrepancy: lowerDiscrepancy, band: "second-premolar", text: "Kekurangan 2,5–5 mm: pertimbangkan ekstraksi premolar kedua." };
   return { discrepancy: lowerDiscrepancy, band: "first-premolar", text: "Kekurangan lebih dari 5 mm: pertimbangkan ekstraksi premolar pertama." };
 }
+
+export type MixedMethod = "moyers" | "tanaka";
+
+/** Moyers 75% probability table: sum of the four lower incisors, mm, against the predicted width of one quadrant's 3, 4 and 5. */
+const MOYERS_75: [number, number, number][] = [
+  [19.5, 20.6, 20.1], [20.0, 20.9, 20.4], [20.5, 21.2, 20.7], [21.0, 21.5, 21.0], [21.5, 21.8, 21.3],
+  [22.0, 22.0, 21.6], [22.5, 22.3, 21.9], [23.0, 22.6, 22.2], [23.5, 22.9, 22.5], [24.0, 23.1, 22.8],
+  [24.5, 23.4, 23.1], [25.0, 23.7, 23.4], [25.5, 24.0, 23.7], [26.0, 24.2, 24.0], [26.5, 24.5, 24.2],
+  [27.0, 24.8, 24.5], [27.5, 25.0, 24.8], [28.0, 25.3, 25.1], [28.5, 25.6, 25.4], [29.0, 25.9, 25.7],
+];
+
+/** Predicted mesiodistal width of an unerupted canine plus both premolars in one quadrant, mm; null outside the Moyers table. */
+export function predictCanPremolars(lowerIncisorSum: number, arch: Arch, method: MixedMethod): number | null {
+  if (method === "tanaka") return lowerIncisorSum / 2 + (arch === "upper" ? 11 : 10.5);
+  const col = arch === "upper" ? 1 : 2;
+  const t = MOYERS_75;
+  if (lowerIncisorSum < t[0][0] || lowerIncisorSum > t[t.length - 1][0]) return null;
+  for (let i = 1; i < t.length; i++) {
+    if (lowerIncisorSum <= t[i][0]) {
+      const f = (lowerIncisorSum - t[i - 1][0]) / (t[i][0] - t[i - 1][0]);
+      return t[i - 1][col] + f * (t[i][col] - t[i - 1][col]);
+    }
+  }
+  return null;
+}
+
+export interface MixedArch {
+  arch: Arch;
+  incisorSum: number;
+  /** predicted 3 + 4 + 5 for one side */
+  predictedQuadrant: number;
+  required: number;
+  available: number | null;
+  discrepancy: number | null;
+}
+
+export interface MixedResult {
+  method: MixedMethod;
+  lowerIncisorSum: number;
+  upper: MixedArch | null;
+  lower: MixedArch | null;
+  /** why a prediction is missing */
+  note?: string;
+}
+
+/** Mixed dentition space analysis: measured incisors plus the predicted canines and premolars, against the arch perimeter. */
+export function mixedDentition(widths: Widths, method: MixedMethod, available: Record<Arch, number | null>): MixedResult | null {
+  const li = sumWidths(widths, [31, 32, 41, 42]);
+  if (li.missing.length) return null;
+  const arch = (a: Arch): MixedArch | null => {
+    const own = sumWidths(widths, INCISORS[a]);
+    const q = predictCanPremolars(li.sum, a, method);
+    if (own.missing.length || q == null) return null;
+    const required = own.sum + 2 * q;
+    const av = available[a];
+    return { arch: a, incisorSum: own.sum, predictedQuadrant: q, required, available: av, discrepancy: av != null ? av - required : null };
+  };
+  const upper = arch("upper");
+  const lower = arch("lower");
+  const note = method === "moyers" && predictCanPremolars(li.sum, "lower", "moyers") == null ? "Jumlah insisif bawah di luar tabel Moyers (19,5–29 mm)." : undefined;
+  return { method, lowerIncisorSum: li.sum, upper, lower, note };
+}

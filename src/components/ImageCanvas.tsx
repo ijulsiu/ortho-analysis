@@ -94,7 +94,13 @@ export function ImageCanvas({
   /** Space held: dragging pans even over a point, and a click does not place */
   const space = useRef(false);
   const [spaceDown, setSpaceDown] = useState(false);
-  const drag = useRef<{ mode: "pan" | "point"; key?: string; sx: number; sy: number; vb: VB; moved: boolean } | null>(null);
+  const drag = useRef<{ mode: "pan" | "point" | "aim"; key?: string; sx: number; sy: number; vb: VB; moved: boolean } | null>(null);
+  /** touch points on the screen, for two-finger pinch and pan */
+  const touches = useRef(new Map<number, { x: number; y: number }>());
+  const pinch = useRef<{ d: number; cx: number; cy: number; vb: VB } | null>(null);
+  const [touchAim, setTouchAim] = useState(false);
+  // a finger is wider than a mouse pointer: bigger grab area around points
+  const coarse = typeof window !== "undefined" && window.matchMedia?.("(pointer: coarse)").matches;
 
   const fit = useCallback(() => {
     const el = wrap.current;
@@ -200,19 +206,68 @@ export function ImageCanvas({
 
   const k = vb.w / Math.max(size.w, 1);
 
+  const startPinch = () => {
+    const [a, b] = [...touches.current.values()];
+    const rect = wrap.current!.getBoundingClientRect();
+    pinch.current = { d: Math.hypot(a.x - b.x, a.y - b.y) || 1, cx: (a.x + b.x) / 2 - rect.left, cy: (a.y + b.y) / 2 - rect.top, vb };
+  };
+
   const onPointerDown = (e: React.PointerEvent) => {
     if (e.button !== 0) return;
     (e.target as Element).setPointerCapture?.(e.pointerId);
+    if (e.pointerType === "touch") {
+      touches.current.set(e.pointerId, { x: e.clientX, y: e.clientY });
+      if (touches.current.size === 2) {
+        // second finger: zoom and pan, never place
+        drag.current = null;
+        setHover(null);
+        setTouchAim(false);
+        startPinch();
+        return;
+      }
+      if (touches.current.size > 2) return;
+    }
     const key = (e.target as Element).getAttribute("data-key");
     if (key && onMovePoint && !space.current) {
       drag.current = { mode: "point", key, sx: e.clientX, sy: e.clientY, vb, moved: false };
+    } else if (e.pointerType === "touch" && onPick) {
+      // one finger aims: the magnifier shows what is under the finger, lifting places the point
+      drag.current = { mode: "aim", sx: e.clientX, sy: e.clientY, vb, moved: false };
+      setTouchAim(true);
+      const rect = wrap.current!.getBoundingClientRect();
+      setHover({ sx: e.clientX - rect.left, sy: e.clientY - rect.top, p: toImage(e.clientX, e.clientY) });
     } else {
       drag.current = { mode: "pan", sx: e.clientX, sy: e.clientY, vb, moved: false };
     }
   };
 
   const onPointerMove = (e: React.PointerEvent) => {
+    if (e.pointerType === "touch" && touches.current.has(e.pointerId)) {
+      touches.current.set(e.pointerId, { x: e.clientX, y: e.clientY });
+      const pc = pinch.current;
+      if (pc && touches.current.size >= 2) {
+        const [a, b] = [...touches.current.values()];
+        const rect = wrap.current!.getBoundingClientRect();
+        const d = Math.hypot(a.x - b.x, a.y - b.y) || 1;
+        const cx = (a.x + b.x) / 2 - rect.left;
+        const cy = (a.y + b.y) / 2 - rect.top;
+        const k0 = pc.vb.w / Math.max(size.w, 1);
+        const f = Math.min(Math.max(pc.d / d, (width / 40) / pc.vb.w), (width * 4) / pc.vb.w);
+        // keep the image point under the first centre under the current centre
+        const ix = pc.vb.x + pc.cx * k0;
+        const iy = pc.vb.y + pc.cy * k0;
+        const k1 = k0 * f;
+        setVb({ x: ix - cx * k1, y: iy - cy * k1, w: pc.vb.w * f, h: pc.vb.h * f });
+        return;
+      }
+    }
     const d = drag.current;
+    if (d?.mode === "aim") {
+      const rect = wrap.current!.getBoundingClientRect();
+      setHover({ sx: e.clientX - rect.left, sy: e.clientY - rect.top, p: toImage(e.clientX, e.clientY) });
+      d.moved = true;
+      return;
+    }
     if (onPick && wrap.current && d?.mode !== "pan") {
       const rect = wrap.current.getBoundingClientRect();
       setHover({ sx: e.clientX - rect.left, sy: e.clientY - rect.top, p: toImage(e.clientX, e.clientY) });
@@ -232,8 +287,24 @@ export function ImageCanvas({
   };
 
   const onPointerUp = (e: React.PointerEvent) => {
+    if (e.pointerType === "touch") {
+      touches.current.delete(e.pointerId);
+      if (pinch.current) {
+        // the pinch ends when the fingers lift; a finger left on the screen does nothing until lifted
+        if (touches.current.size < 2) pinch.current = null;
+        drag.current = null;
+        return;
+      }
+    }
     const d = drag.current;
     drag.current = null;
+    if (d?.mode === "aim") {
+      setTouchAim(false);
+      setHover(null);
+      const p = toImage(e.clientX, e.clientY);
+      if (onPick && p.x >= 0 && p.y >= 0 && p.x <= width && p.y <= height) onPick(p);
+      return;
+    }
     if (!d || d.moved || space.current) return;
     // A click without a drag places the current point, even on top of another one
     // (incisor tips and contact points overlap). Without a pick handler it selects.
@@ -314,7 +385,7 @@ export function ImageCanvas({
               <circle cx={p.pt.x} cy={p.pt.y} r={sel ? rr * 1.6 : rr} fill="none" stroke={color} strokeWidth={1.5 * kk} />
               <circle cx={p.pt.x} cy={p.pt.y} r={1.2 * kk} fill={color} />
               {main && (
-                <circle data-key={p.key} cx={p.pt.x} cy={p.pt.y} r={rr * 1.4} fill="transparent" style={{ cursor: onMovePoint && !spaceDown ? "move" : undefined }} />
+                <circle data-key={p.key} cx={p.pt.x} cy={p.pt.y} r={rr * (coarse ? 3 : 1.4)} fill="transparent" style={{ cursor: onMovePoint && !spaceDown ? "move" : undefined }} />
               )}
               {main && labels && p.label && (
                 <text x={p.pt.x + rr * 1.6} y={p.pt.y - rr * 1.2} fontSize={12 * kk} fill={color} fontWeight={sel ? 700 : 400} pointerEvents="none">
@@ -332,13 +403,15 @@ export function ImageCanvas({
   const LOUPE = 170;
   const LZ = 4;
   let loupe: ReactNode = null;
-  if (onPick && loupeOn && hover && !spaceDown) {
+  if (onPick && (loupeOn || touchAim) && hover && !spaceDown) {
     const kl = k / LZ;
     const half = (LOUPE / 2) * kl;
-    let left = hover.sx + 24;
-    let top = hover.sy - LOUPE - 24;
-    if (left + LOUPE > size.w - 4) left = hover.sx - LOUPE - 24;
-    if (top < 4) top = hover.sy + 24;
+    // under a finger the magnifier sits well above the touch, clear of the hand
+    let left = touchAim ? hover.sx - LOUPE / 2 : hover.sx + 24;
+    let top = touchAim ? hover.sy - LOUPE - 70 : hover.sy - LOUPE - 24;
+    if (left + LOUPE > size.w - 4) left = touchAim ? size.w - LOUPE - 4 : hover.sx - LOUPE - 24;
+    if (left < 4) left = 4;
+    if (top < 4) top = touchAim ? Math.min(hover.sy + 70, size.h - LOUPE - 4) : hover.sy + 24;
     loupe = (
       <div className="loupe" style={{ left, top, width: LOUPE, height: LOUPE }} aria-hidden="true">
         <svg viewBox={`${hover.p.x - half} ${hover.p.y - half} ${2 * half} ${2 * half}`}>
@@ -356,6 +429,8 @@ export function ImageCanvas({
 
   const KEYS: [string, string][] = [
     ["Klik", "tempatkan titik"],
+    ["Satu jari (tablet)", "sentuh dan geser untuk membidik dengan kaca pembesar, angkat untuk menempatkan"],
+    ["Dua jari", "cubit untuk zoom, geser untuk menggeser gambar"],
     ["Seret", "geser gambar, atau pindahkan titik"],
     ["Spasi + seret", "geser gambar walau di atas titik"],
     ["Scroll, + / −", "zoom; 0 pas layar"],
@@ -428,6 +503,12 @@ export function ImageCanvas({
           onPointerDown={onPointerDown}
           onPointerMove={onPointerMove}
           onPointerUp={onPointerUp}
+          onPointerCancel={(e) => {
+            touches.current.delete(e.pointerId);
+            if (touches.current.size < 2) pinch.current = null;
+            drag.current = null;
+            setTouchAim(false);
+          }}
           onPointerLeave={() => setHover(null)}
           onKeyDown={onKeyDown}
           tabIndex={0}

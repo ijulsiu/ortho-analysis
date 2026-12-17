@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { evaluate, mcnamaraExpected, type Landmarks } from "./ceph/analyses";
-import { archSpace, bolton, carey, classifyDiscrepancy, headPlateCorrection, howes, targetFMIA } from "./space";
+import { archSpace, bolton, carey, mixedDentition, predictCanPremolars, classifyDiscrepancy, headPlateCorrection, howes, targetFMIA } from "./space";
 import { catmullRom, polylineLength, smoothCurveLength } from "./geometry";
 import { analyse } from "./derive";
 import { diagnose } from "./diagnosis";
@@ -489,5 +489,23 @@ describe("image edits", () => {
     commitRestore(v, v.images[0]);
     expect(v.ceph.imageId).toBe("a");
     close(v.ceph.landmarks.S, 100, 50);
+  });
+});
+
+describe("mixed dentition", () => {
+  it("predicts with Tanaka–Johnston and the Moyers 75% table", () => {
+    expect(predictCanPremolars(22, "upper", "tanaka")).toBeCloseTo(22);
+    expect(predictCanPremolars(22, "lower", "tanaka")).toBeCloseTo(21.5);
+    expect(predictCanPremolars(22, "upper", "moyers")).toBeCloseTo(22.0);
+    expect(predictCanPremolars(22.25, "lower", "moyers")).toBeCloseTo(21.75);
+    expect(predictCanPremolars(31, "lower", "moyers")).toBeNull();
+  });
+
+  it("adds the measured incisors and both predicted sides", () => {
+    const w = { 31: 5.5, 32: 6, 41: 5.5, 42: 6, 11: 8.5, 12: 7, 21: 8.5, 22: 7 };
+    const r = mixedDentition(w, "tanaka", { upper: 76, lower: 64 })!;
+    expect(r.lowerIncisorSum).toBeCloseTo(23);
+    expect(r.upper!.required).toBeCloseTo(31 + 2 * 22.5);
+    expect(r.lower!.discrepancy).toBeCloseTo(64 - (23 + 2 * 22));
   });
 });

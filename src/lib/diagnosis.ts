@@ -528,6 +528,16 @@ export function diagnose(patient: Patient, visit: Visit, a: Analysis): Diagnosis
       text: `${label}: total ${fmt(s.total)} mm (${s.severity === "spacing" ? "kelebihan ruang" : s.severity === "none" ? "tidak ada diskrepansi" : CROWD[s.severity ?? ""] ?? s.severity}). ${detail}.`,
     });
   }
+  if (a.mixed) {
+    for (const m of [a.mixed.upper, a.mixed.lower]) {
+      if (m?.discrepancy == null) continue;
+      findings.push({
+        domain: "Space",
+        level: m.discrepancy < -4 ? "major" : m.discrepancy < 0 ? "minor" : "info",
+        text: `Gigi bercampur (${a.mixed.method === "moyers" ? "Moyers 75%" : "Tanaka–Johnston"}), ${m.arch === "upper" ? "rahang atas" : "rahang bawah"}: prediksi 3+4+5 ${m.predictedQuadrant.toFixed(1)} mm per sisi, diskrepansi ${fmt(m.discrepancy)} mm.`,
+      });
+    }
+  }
   if (a.carey && a.carey.band !== "none") {
     findings.push({ domain: "Space", level: "info", text: `Analisis Carey: diskrepansi rahang bawah ${fmt(a.carey.discrepancy)} mm. ${a.carey.text}` });
   }

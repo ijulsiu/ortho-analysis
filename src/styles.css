@@ -292,3 +292,42 @@ tr.marked td.v { color: var(--bad); font-weight: 600; }
 .editor-preview { position: relative; overflow: hidden; margin: 0 auto; border: 1px solid var(--line); }
 .editor-preview img { position: absolute; left: 0; top: 0; max-width: none; }
 .editor-grid { position: absolute; inset: 0; pointer-events: none; background-image: linear-gradient(to right, rgba(94, 200, 209, .55) 1px, transparent 1px), linear-gradient(to bottom, rgba(94, 200, 209, .55) 1px, transparent 1px); background-size: 10% 10%; }
+
+/* Photo montage: the standard record layout, two printed pages */
+.montage { display: flex; flex-direction: column; gap: 16px; }
+.montage-page { background: var(--panel); border: 1px solid var(--line); border-radius: var(--radius); padding: 12px; display: flex; flex-direction: column; gap: 10px; }
+.montage-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; }
+.montage-xray { display: grid; grid-template-columns: minmax(0, 3fr) minmax(0, 2fr); gap: 8px; align-items: start; }
+.montage-cell { margin: 0; display: flex; flex-direction: column; gap: 3px; }
+.montage-cell figcaption { font-size: 12px; color: var(--muted); text-align: center; }
+.montage-frame { aspect-ratio: 4 / 3; background: #111; display: flex; align-items: center; justify-content: center; overflow: hidden; border-radius: 3px; }
+.montage-frame.tall { aspect-ratio: 4 / 5; }
+.montage-frame img { width: 100%; height: 100%; object-fit: contain; }
+.montage-frame .muted { color: #b5bdc4; padding: 8px; text-align: center; }
+.montage-info { display: flex; flex-direction: column; justify-content: center; align-items: center; gap: 4px; text-align: center; aspect-ratio: 4 / 3; font-size: 14px; }
+.montage-info b { font-size: 17px; }
+@media print {
+  .montage-page { border: none; padding: 0; break-after: page; }
+  .montage-page:last-child { break-after: auto; }
+  .montage-frame { background: #fff; }
+}
+
+/* Before/after wipe */
+.wipe-frame { position: relative; width: 100%; max-height: 70vh; background: #111; overflow: hidden; border-radius: var(--radius); touch-action: pan-y; }
+.wipe-frame img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: contain; }
+.wipe-line { position: absolute; top: 0; bottom: 0; width: 2px; margin-left: -1px; background: #fff; box-shadow: 0 0 0 1px rgba(0, 0, 0, .5); pointer-events: none; }
+.wipe-tag { position: absolute; top: 8px; font-size: 12px; padding: 2px 6px; border-radius: 3px; background: rgba(18, 20, 23, .85); color: #e8ebee; }
+.wipe-tag.left { left: 8px; }
+.wipe-tag.right { right: 8px; }
+
+/* Touch screens: bigger targets for fingers */
+@media (pointer: coarse) {
+  .viewer .toolbar button, .viewer .toolbar label, .modebar button { min-height: 40px; padding: 6px 12px; font-size: 14px; }
+  .viewer .toolbar input[type="range"] { width: 110px; }
+  .lmlist li button { min-height: 44px; }
+}
+
+.save-badge { font-size: 12px; font-weight: 400; color: var(--muted); margin-left: 8px; vertical-align: middle; white-space: nowrap; }
+.save-badge.error { color: var(--bad); font-weight: 600; }
+.backup-stale { color: var(--warn); }
+@media print { .save-badge { display: none; } }

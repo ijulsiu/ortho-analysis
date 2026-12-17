@@ -10,7 +10,7 @@ import { analyse, archPerimeter, archScale, archWidthMeasure, archWidths, perspe
 import { catmullRom, dist, type Pt } from "../lib/geometry";
 import { getImage } from "../lib/storage";
 import { type Arch, MOLAR_TO_MOLAR, segmentSum, toothName } from "../lib/teeth";
-import { ARCH_IMAGE_KINDS, IMAGE_KIND_LABEL, type ArchModel } from "../lib/types";
+import { ARCH_IMAGE_KINDS, IMAGE_KIND_LABEL, type ArchModel, type Visit } from "../lib/types";
 
 type Mode = "calibrate" | "teeth" | "perimeter" | "canine" | "premolar" | "molar";
 type WidthKind = "canine" | "premolar" | "molar";
@@ -526,6 +526,22 @@ export function ModelsTab({ focus }: { focus?: Focus | null }) {
               </label>
             </div>
             <p className="small muted">Bila lebar premolar dikosongkan, dipakai lebar interpremolar Pont (diukur dari fossa, sedikit lebih sempit dari puncak tonjol).</p>
+          </section>
+
+          <section className="panel stack">
+            <h3>Gigi bercampur</h3>
+            <label className="field">
+              <span>Prediksi lebar kaninus dan premolar yang belum erupsi</span>
+              <select value={visit.mixedDentition ?? ""} onChange={(e) => updateVisit((v) => void (v.mixedDentition = (e.target.value || undefined) as Visit["mixedDentition"]))}>
+                <option value="">Tidak dipakai (gigi permanen)</option>
+                <option value="moyers">Moyers, probabilitas 75%</option>
+                <option value="tanaka">Tanaka–Johnston</option>
+              </select>
+            </label>
+            <p className="small muted">
+              Untuk pasien yang kaninus dan premolarnya belum erupsi. Butuh lebar keempat insisif bawah dan insisif rahang yang dianalisis, serta perimeter lengkung. Kedua metode
+              dikembangkan pada populasi Kaukasia; ketepatannya pada pasien Indonesia bisa meleset sekitar 1 mm per sisi.
+            </p>
           </section>
 
           <section className="panel">

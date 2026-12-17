@@ -124,6 +124,36 @@ function CompareImage({ visit, kind }: { visit: Visit | undefined; kind: ImageKi
   );
 }
 
+/**
+ * Before and after stacked in one frame; the before image covers the left part up to the slider.
+ * Both images are fitted to the same frame, so photos taken with the same framing line up best.
+ */
+function WipeCompare({ before, after, kind }: { before: Visit | undefined; after: Visit | undefined; kind: ImageKind }) {
+  const a = before?.images.find((i) => i.kind === kind);
+  const b = after?.images.find((i) => i.kind === kind);
+  const ua = useImageUrl(a?.id);
+  const ub = useImageUrl(b?.id);
+  const [pos, setPos] = useState(50);
+  if (!before || !after) return <p className="muted small">Pilih dua kunjungan.</p>;
+  if (!ua || !ub) return <p className="muted small">Kedua kunjungan perlu {IMAGE_KIND_LABEL[kind].toLowerCase()} untuk perbandingan geser.</p>;
+  const ratio = (a?.width ?? 4) / (a?.height ?? 3);
+  return (
+    <figure className="wipe" style={{ margin: 0 }}>
+      <div className="wipe-frame" style={{ aspectRatio: String(ratio) }}>
+        <img src={ub} alt={`${IMAGE_KIND_LABEL[kind]} ${after.label}`} />
+        <img src={ua} alt={`${IMAGE_KIND_LABEL[kind]} ${before.label}`} style={{ clipPath: `inset(0 ${100 - pos}% 0 0)` }} />
+        <div className="wipe-line" style={{ left: `${pos}%` }} aria-hidden="true" />
+        <span className="wipe-tag left">{before.label}</span>
+        <span className="wipe-tag right">{after.label}</span>
+      </div>
+      <label className="field">
+        <span>Geser: kiri {before.label} ({before.date}), kanan {after.label} ({after.date})</span>
+        <input type="range" min={0} max={100} value={pos} onChange={(e) => setPos(+e.target.value)} />
+      </label>
+    </figure>
+  );
+}
+
 export function ProgressTab({ onOpenVisit }: { onOpenVisit: (id: string) => void }) {
   const { patient, visit, visits, settings, updateVisit } = useStore();
   const analyses = useMemo(() => visits.map((v) => analyse(patient, v, settings)), [visits, patient, settings]);
@@ -140,6 +170,7 @@ export function ProgressTab({ onOpenVisit }: { onOpenVisit: (id: string) => void
   const [kind, setKind] = useState<ImageKind>(kinds[0] ?? "intraoral-front");
   const [leftId, setLeftId] = useState(visits[0]?.id);
   const [rightId, setRightId] = useState(visits[visits.length - 1]?.id);
+  const [compareMode, setCompareMode] = useState<"side" | "wipe">("side");
   const log = visit.log;
   const setLog = (k: keyof TreatmentLog, val: string) => updateVisit((v) => void (v.log[k] = val || undefined));
 
@@ -263,10 +294,18 @@ export function ProgressTab({ onOpenVisit }: { onOpenVisit: (id: string) => void
             </select>
           </label>
         </div>
-        <div className="compare">
-          <CompareImage visit={visits.find((v) => v.id === leftId)} kind={kind} />
-          <CompareImage visit={visits.find((v) => v.id === rightId)} kind={kind} />
+        <div className="row" role="group" aria-label="Tampilan perbandingan">
+          <button type="button" aria-pressed={compareMode === "side"} className={compareMode === "side" ? "primary" : ""} onClick={() => setCompareMode("side")}>Berdampingan</button>
+          <button type="button" aria-pressed={compareMode === "wipe"} className={compareMode === "wipe" ? "primary" : ""} onClick={() => setCompareMode("wipe")}>Geser sebelum–sesudah</button>
         </div>
+        {compareMode === "side" ? (
+          <div className="compare">
+            <CompareImage visit={visits.find((v) => v.id === leftId)} kind={kind} />
+            <CompareImage visit={visits.find((v) => v.id === rightId)} kind={kind} />
+          </div>
+        ) : (
+          <WipeCompare before={visits.find((v) => v.id === leftId)} after={visits.find((v) => v.id === rightId)} kind={kind} />
+        )}
       </section>
     </div>
   );

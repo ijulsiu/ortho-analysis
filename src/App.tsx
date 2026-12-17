@@ -71,6 +71,30 @@ function useTheme(): [Theme, (t: Theme) => void] {
   return [theme, setTheme];
 }
 
+/** How old the last downloaded backup is. Data lives only in this browser, so an old backup is a real risk. */
+function BackupStatus({ lastBackup, hasData, onOpen }: { lastBackup: string | null; hasData: boolean; onOpen: () => void }) {
+  if (!hasData) return null;
+  const days = lastBackup ? Math.floor((Date.now() - new Date(lastBackup).getTime()) / 86400000) : null;
+  const stale = days == null || days >= 7;
+  const text = days == null ? "Belum pernah dicadangkan." : days === 0 ? "Cadangan terakhir hari ini." : `Cadangan terakhir ${days} hari lalu.`;
+  return (
+    <div className={`small ${stale ? "backup-stale" : "muted"}`}>
+      {text}{" "}
+      {stale && <button type="button" className="link" onClick={onOpen}>Buat cadangan</button>}
+    </div>
+  );
+}
+
+/** Save state for the header: when the last change reached this browser's storage. */
+function SaveBadge({ state, at }: { state: string; at: Date | null }) {
+  const time = at?.toLocaleTimeString("id-ID", { hour: "2-digit", minute: "2-digit" });
+  return (
+    <span className={`save-badge ${state === "error" ? "error" : ""}`} role="status" aria-live="polite">
+      {state === "saving" ? "Menyimpan…" : state === "error" ? "Gagal menyimpan" : time ? `Tersimpan · ${time}` : "Tersimpan"}
+    </span>
+  );
+}
+
 export default function App() {
   const [data, setData] = useState<AppData | null>(null);
   const [loadError, setLoadError] = useState<string | null>(null);
@@ -94,6 +118,20 @@ export default function App() {
   const [view, setView] = useState<"patient" | "new" | "settings" | "edit">("patient");
   const [apiKey, setApiKeyState] = useState(getApiKey());
   const [saveState, setSaveState] = useState<"saved" | "saving" | "error">("saved");
+  const [savedAt, setSavedAt] = useState<Date | null>(null);
+  const [lastBackup, setLastBackup] = useState<string | null>(() => localStorage.getItem("ortho-last-backup"));
+  useEffect(() => {
+    const on = () => setLastBackup(localStorage.getItem("ortho-last-backup"));
+    window.addEventListener("ortho-backup", on);
+    return () => window.removeEventListener("ortho-backup", on);
+  }, []);
+  // closing the tab during the short save delay would lose the last change
+  useEffect(() => {
+    if (saveState !== "saving") return;
+    const warn = (e: BeforeUnloadEvent) => e.preventDefault();
+    window.addEventListener("beforeunload", warn);
+    return () => window.removeEventListener("beforeunload", warn);
+  }, [saveState]);
   const [query, setQuery] = useState("");
   const timer = useRef<number | undefined>(undefined);
   const [theme, setTheme] = useTheme();
@@ -113,7 +151,10 @@ export default function App() {
     window.clearTimeout(timer.current);
     timer.current = window.setTimeout(() => {
       saveData(next)
-        .then(() => setSaveState("saved"))
+        .then(() => {
+          setSaveState("saved");
+          setSavedAt(new Date());
+        })
         .catch(() => setSaveState("error"));
     }, 400);
   };
@@ -212,6 +253,7 @@ export default function App() {
           <div className="small muted" role="status">
             {saveState === "saving" ? "Menyimpan…" : saveState === "error" ? <span className="error">Gagal menyimpan: ekspor cadangan.</span> : "Semua perubahan tersimpan di browser ini."}
           </div>
+          <BackupStatus lastBackup={lastBackup} hasData={data.patients.length > 0} onOpen={() => setView("settings")} />
           {loadError && <div className="small error">Penyimpanan lokal tidak bisa dibuka: {loadError}</div>}
         </div>
       </aside>
@@ -256,7 +298,7 @@ export default function App() {
           <StoreContext.Provider value={store}>
             <div className="header">
               <div>
-                <h1>{patient.name}</h1>
+                <h1>{patient.name} <SaveBadge state={saveState} at={savedAt} /></h1>
                 <div className="muted small">
                   {patient.sex === "female" ? "Perempuan" : "Laki-laki"}
                   {age != null ? `, ${age.toFixed(1)} tahun pada kunjungan ini` : ""}

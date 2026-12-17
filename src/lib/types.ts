@@ -214,6 +214,8 @@ export interface Visit {
   pano: Pano;
   log: TreatmentLog;
   aiReport?: { text: string; createdAt: string; model: string };
+  /** mixed dentition: predict unerupted canines and premolars from the lower incisors */
+  mixedDentition?: "moyers" | "tanaka";
   /** soft tissue tracing on the extraoral profile and frontal photos */
   face?: FaceTracing;
   /** treatment simulation settings for this visit */
