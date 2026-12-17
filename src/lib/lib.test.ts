@@ -6,6 +6,7 @@ import { analyse } from "./derive";
 import { diagnose } from "./diagnosis";
 import { emptyVisit, type Patient } from "./types";
 import { toCsv } from "./export";
+import { applyPt, commitEdit, commitRestore, invert, opMatrix, opsMatrix } from "./imageEdit";
 import { cephSanity } from "./ceph/sanity";
 import { cephContours } from "./ceph/overlay";
 import { evaluateFace } from "./face";
@@ -450,5 +451,43 @@ describe("anatomical contours", () => {
     expect(c.some((x) => x.kind === "tooth")).toBe(true);
     expect(c.some((x) => x.kind === "soft")).toBe(false);
     expect(cephContours({}, null)).toEqual([]);
+  });
+});
+
+describe("image edits", () => {
+  const close = (p: { x: number; y: number }, x: number, y: number) => {
+    expect(p.x).toBeCloseTo(x, 6);
+    expect(p.y).toBeCloseTo(y, 6);
+  };
+
+  it("rotates a point with the image and keeps it inside the new frame", () => {
+    const r = opMatrix({ kind: "rotate-cw" }, 400, 300);
+    expect([r.w, r.h]).toEqual([300, 400]);
+    close(applyPt(r.m, { x: 0, y: 0 }), 300, 0);
+    close(applyPt(r.m, { x: 400, y: 300 }), 0, 400);
+  });
+
+  it("undoes a chain of edits with the inverse", () => {
+    const r = opsMatrix([{ kind: "rotate-ccw" }, { kind: "flip-h" }, { kind: "straighten", deg: 7 }], 400, 300);
+    const p = { x: 123, y: 45 };
+    close(applyPt(invert(r.m), applyPt(r.m, p)), 123, 45);
+  });
+
+  it("keeps the centre in the centre when straightening", () => {
+    const r = opMatrix({ kind: "straighten", deg: -10 }, 400, 300);
+    close(applyPt(r.m, { x: 200, y: 150 }), r.w / 2, r.h / 2);
+  });
+
+  it("moves the traced points and restores them", () => {
+    const v = emptyVisit("v", "p", "Initial records", "T0");
+    v.images.push({ id: "a", kind: "ceph", name: "c", width: 400, height: 300, addedAt: "" });
+    v.ceph.landmarks.S = { x: 100, y: 50 };
+    const r = opMatrix({ kind: "flip-h" }, 400, 300);
+    commitEdit(v, v.images[0], "b", r.m, r.m, r.w, r.h);
+    expect(v.ceph.imageId).toBe("b");
+    close(v.ceph.landmarks.S, 300, 50);
+    commitRestore(v, v.images[0]);
+    expect(v.ceph.imageId).toBe("a");
+    close(v.ceph.landmarks.S, 100, 50);
   });
 });

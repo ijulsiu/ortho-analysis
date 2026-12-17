@@ -87,8 +87,11 @@ export async function exportBackup(data: AppData): Promise<Blob> {
   const images: Record<string, string> = {};
   for (const v of data.visits) {
     for (const img of v.images) {
-      const b = await getImage(img.id);
-      if (b) images[img.id] = await blobToDataUrl(b);
+      for (const id of [img.id, img.edit?.originalId]) {
+        if (!id) continue;
+        const b = await getImage(id);
+        if (b) images[id] = await blobToDataUrl(b);
+      }
     }
   }
   return new Blob([JSON.stringify({ format: "ortho-analysis-backup", data, images })], { type: "application/json" });

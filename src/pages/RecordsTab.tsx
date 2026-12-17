@@ -2,6 +2,7 @@ import { useState } from "react";
 import { useImageUrl, useStore, useTask } from "../hooks";
 import { aiErrorMessage, aiPhotoReview } from "../lib/ai";
 import { deleteImage, getImage, putImage, uid } from "../lib/storage";
+import { ImageEditor } from "../components/ImageEditor";
 import { ARCH_IMAGE_KINDS, IMAGE_KIND_LABEL, type Clinical, type ImageKind, type ImageRef, type Visit } from "../lib/types";
 
 const KINDS = Object.keys(IMAGE_KIND_LABEL) as ImageKind[];
@@ -48,8 +49,10 @@ async function dims(file: Blob): Promise<{ width: number; height: number }> {
 function Thumb({ img, onKind, onDelete }: { img: ImageRef; onKind: (k: ImageKind) => void; onDelete: () => void }) {
   const url = useImageUrl(img.id);
   const [confirm, setConfirm] = useState(false);
+  const [editing, setEditing] = useState(false);
   return (
     <div className="thumb">
+      {editing && <ImageEditor img={img} onClose={() => setEditing(false)} />}
       {url ? <img src={url} alt={`${IMAGE_KIND_LABEL[img.kind]}: ${img.name}`} /> : <div style={{ height: 130 }} />}
       <div className="meta">
         <select aria-label="Jenis gambar" value={img.kind} onChange={(e) => onKind(e.target.value as ImageKind)}>
@@ -58,6 +61,7 @@ function Thumb({ img, onKind, onDelete }: { img: ImageRef; onKind: (k: ImageKind
           ))}
         </select>
         <span className="muted" title={img.name}>{img.width} × {img.height}px</span>
+        <button type="button" className="link" onClick={() => setEditing(true)}>Putar / luruskan{img.edit ? " (diedit)" : ""}</button>
         {!confirm ? (
           <button type="button" className="link danger" onClick={() => setConfirm(true)}>Hapus</button>
         ) : (
@@ -176,11 +180,14 @@ export function RecordsTab() {
                 }
                 onDelete={async () => {
                   await deleteImage(img.id);
+                  if (img.edit) await deleteImage(img.edit.originalId);
                   updateVisit((v) => {
                     v.images = v.images.filter((x) => x.id !== img.id);
                     if (v.ceph.imageId === img.id) v.ceph.imageId = undefined;
                     if (v.models.upper.imageId === img.id) v.models.upper.imageId = undefined;
                     if (v.models.lower.imageId === img.id) v.models.lower.imageId = undefined;
+                    if (v.face?.profile.imageId === img.id) v.face.profile.imageId = undefined;
+                    if (v.face?.frontal.imageId === img.id) v.face.frontal.imageId = undefined;
                   });
                 }}
               />

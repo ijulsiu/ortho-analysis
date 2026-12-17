@@ -66,6 +66,8 @@ export interface ImageRef {
   width: number;
   height: number;
   addedAt: string;
+  /** set after rotate, flip or straighten: the untouched upload and the transform from it to this image */
+  edit?: { originalId: string; matrix: [number, number, number, number, number, number]; width0: number; height0: number };
 }
 
 export interface Calibration {

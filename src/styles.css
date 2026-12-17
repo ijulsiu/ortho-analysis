@@ -285,3 +285,10 @@ tr.marked td.v { color: var(--bad); font-weight: 600; }
 .guide-diagram { width: 100%; height: auto; display: block; border-radius: 4px; }
 .guide-popover { position: fixed; z-index: 50; width: 280px; background: var(--panel); border: 1px solid var(--line); border-radius: var(--radius); padding: 10px; box-shadow: 0 6px 24px var(--shadow); pointer-events: none; }
 .guide-inline { border-top: 1px solid var(--line); padding-top: 10px; }
+
+/* Image editor: a modal over the records page, so it is the one place besides the guide popover with a shadow. */
+.editor-dialog { border: 1px solid var(--line); border-radius: var(--radius); background: var(--panel); color: var(--text); padding: 16px; max-width: min(640px, 96vw); box-shadow: var(--shadow); }
+.editor-dialog::backdrop { background: rgba(0, 0, 0, 0.55); }
+.editor-preview { position: relative; overflow: hidden; margin: 0 auto; border: 1px solid var(--line); }
+.editor-preview img { position: absolute; left: 0; top: 0; max-width: none; }
+.editor-grid { position: absolute; inset: 0; pointer-events: none; background-image: linear-gradient(to right, rgba(94, 200, 209, .55) 1px, transparent 1px), linear-gradient(to bottom, rgba(94, 200, 209, .55) 1px, transparent 1px); background-size: 10% 10%; }
