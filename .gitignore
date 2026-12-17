@@ -5,3 +5,4 @@ dist
 patient-data/
 *.tsbuildinfo
 dist-single
+shots/
