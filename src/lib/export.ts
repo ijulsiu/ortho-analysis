@@ -1,5 +1,5 @@
 import { GROUP_LABEL, MEASURES } from "./ceph/analyses";
-import { extendSegment, tracingSegments } from "./ceph/overlay";
+import { CONTOUR_COLOR, cephContours, extendSegment, tracingSegments } from "./ceph/overlay";
 import type { Analysis } from "./derive";
 import { FRONTAL_MEASURES, PROFILE_MEASURES } from "./face";
 import type { Pt } from "./geometry";
@@ -167,7 +167,7 @@ export function compareCsvRows(visits: Visit[], rows: CompareRow[]): Cell[][] {
  * Draw the cephalogram with its landmarks and reference lines into a PNG.
  * The image is scaled down to at most maxSide pixels on its long side.
  */
-export async function renderTracingPng(image: Blob, landmarks: Record<string, Pt | undefined>, maxSide = 1800): Promise<Blob> {
+export async function renderTracingPng(image: Blob, landmarks: Record<string, Pt | undefined>, maxSide = 1800, mmPerPx: number | null = null): Promise<Blob> {
   const bmp = await createImageBitmap(image);
   const k = Math.min(1, maxSide / Math.max(bmp.width, bmp.height));
   const W = Math.round(bmp.width * k);
@@ -181,6 +181,14 @@ export async function renderTracingPng(image: Blob, landmarks: Record<string, Pt
   const P = (p: Pt) => ({ x: p.x * k, y: p.y * k });
   const unit = Math.max(W, H) / 1000;
   g.lineCap = "round";
+  g.lineJoin = "round";
+  for (const c of cephContours(landmarks, mmPerPx)) {
+    g.strokeStyle = CONTOUR_COLOR[c.kind];
+    g.lineWidth = 2 * unit;
+    g.beginPath();
+    c.pts.forEach((p, i) => (i ? g.lineTo(p.x * k, p.y * k) : g.moveTo(p.x * k, p.y * k)));
+    g.stroke();
+  }
   for (const s of tracingSegments(landmarks)) {
     const [a, b] = s.extend ? extendSegment(s.a, s.b, Math.max(bmp.width, bmp.height)) : [s.a, s.b];
     const pa = P(a);

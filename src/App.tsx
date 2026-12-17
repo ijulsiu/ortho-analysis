@@ -4,6 +4,7 @@ import { emptyData, getApiKey, loadData, saveData, uid } from "./lib/storage";
 import { type AppData, type Patient, type Visit, type VisitStage, STAGE_LABEL, ageAt, emptyVisit } from "./lib/types";
 import { RecordsTab } from "./pages/RecordsTab";
 import { CephTab } from "./pages/CephTab";
+import type { DataGap, Focus } from "./lib/diagnosis";
 import { FaceTab } from "./pages/FaceTab";
 import { FACE_LANDMARKS, faceOf } from "./lib/face";
 import { ModelsTab } from "./pages/ModelsTab";
@@ -76,6 +77,20 @@ export default function App() {
   const [patientId, setPatientId] = useState<string | null>(null);
   const [visitId, setVisitId] = useState<string | null>(null);
   const [tab, setTab] = useState<Tab>("records");
+  /** where a clicked data gap wants the user; a new object each click so the same gap can be followed twice */
+  const [focus, setFocus] = useState<Focus | null>(null);
+  const goTo = (g: DataGap) => {
+    setTab(g.tab);
+    setFocus({ ...(g.focus ?? {}) });
+    const field = g.focus?.field;
+    if (field) {
+      setTimeout(() => {
+        const el = document.getElementById(`f-${field}`);
+        el?.scrollIntoView({ block: "center" });
+        el?.focus();
+      }, 60);
+    }
+  };
   const [view, setView] = useState<"patient" | "new" | "settings" | "edit">("patient");
   const [apiKey, setApiKeyState] = useState(getApiKey());
   const [saveState, setSaveState] = useState<"saved" | "saving" | "error">("saved");
@@ -273,7 +288,7 @@ export default function App() {
                     {tabs.map(([id, label]) => {
                       const prog = tabProgress(id, visit);
                       return (
-                        <button key={id} type="button" aria-current={tab === id ? "page" : undefined} onClick={() => setTab(id)}>
+                        <button key={id} type="button" aria-current={tab === id ? "page" : undefined} onClick={() => { setTab(id); setFocus(null); }}>
                           {label}
                           {prog && <span className="tab-count">{prog}</span>}
                         </button>
@@ -286,12 +301,12 @@ export default function App() {
             <div>
               {tab === "records" && <RecordsTab />}
               {tab === "sim" && <SimulationTab />}
-              {tab === "ceph" && <CephTab />}
+              {tab === "ceph" && <CephTab focus={focus} />}
               {tab === "face" && <FaceTab />}
-              {tab === "models" && <ModelsTab />}
+              {tab === "models" && <ModelsTab focus={focus} />}
               {tab === "clinical" && <ClinicalTab />}
               {tab === "pano" && <PanoTab />}
-              {tab === "analysis" && <AnalysisTab />}
+              {tab === "analysis" && <AnalysisTab onGo={goTo} />}
               {tab === "progress" && <ProgressTab onOpenVisit={(id) => setVisitId(id)} />}
             </div>
           </StoreContext.Provider>

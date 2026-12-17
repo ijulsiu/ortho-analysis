@@ -3,6 +3,7 @@ import { useCsvStyle, useImageUrl, useStore } from "../hooks";
 import { CsvStyleSelect } from "../components/CsvStyleSelect";
 import { compareCsvRows, compareRows, downloadCsv, fileStem } from "../lib/export";
 import { analyse, mmPerPx } from "../lib/derive";
+import { cephContours } from "../lib/ceph/overlay";
 import { diagnose } from "../lib/diagnosis";
 import { type Pt, sub } from "../lib/geometry";
 import { IMAGE_KIND_LABEL, STAGE_LABEL, type ImageKind, type TreatmentLog, type Visit } from "../lib/types";
@@ -62,14 +63,6 @@ function Sparkline({ rows, metric }: { rows: Row[]; metric: (typeof METRICS)[num
   );
 }
 
-const OUTLINES: string[][] = [
-  ["N", "A", "UIT"],
-  ["LIT", "B", "Pog", "Gn", "Me", "Go", "Ar"],
-  ["UIA", "UIT"],
-  ["LIA", "LIT"],
-  ["ANS", "PNS"],
-  ["Gs", "Prn", "Cm", "Sn", "Ls", "Stm", "Li", "Sm", "Pgs", "Mes"],
-];
 
 /** Sella–Nasion superimposition: S at origin, SN along +x, millimetre units. */
 function Superimposition({ visits }: { visits: Visit[] }) {
@@ -102,10 +95,9 @@ function Superimposition({ visits }: { visits: Visit[] }) {
         <line x1={minX} y1={0} x2={maxX} y2={0} stroke="var(--line)" strokeWidth={0.4} strokeDasharray="2 2" />
         {transformed.map((t, i) => (
           <g key={t.v.id} stroke={COLORS[i % COLORS.length]} fill="none" strokeWidth={0.6}>
-            {OUTLINES.map((ids, j) => {
-              const pts = ids.map((id) => t.lm[id]).filter(Boolean);
-              return pts.length > 1 ? <polyline key={j} points={pts.map((p) => `${p.x},${p.y}`).join(" ")} /> : null;
-            })}
+            {cephContours(t.lm, 1).map((c, j) => (
+              <polyline key={j} points={c.pts.map((p) => `${p.x},${p.y}`).join(" ")} strokeLinejoin="round" />
+            ))}
             {Object.values(t.lm).map((p, j) => <circle key={j} cx={p.x} cy={p.y} r={0.7} fill={COLORS[i % COLORS.length]} />)}
           </g>
         ))}

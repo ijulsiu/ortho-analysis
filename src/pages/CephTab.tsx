@@ -7,11 +7,12 @@ import { CephDiagram, CephGuideCard, cephGuideText, useHoverGuide } from "../com
 import { useStore, useTask } from "../hooks";
 import { aiCephLandmarks, aiErrorMessage } from "../lib/ai";
 import { LANDMARKS, LANDMARK_BY_ID, LANDMARK_GROUP_LABEL, type LandmarkGroup } from "../lib/ceph/landmarks";
-import { tracingSegments } from "../lib/ceph/overlay";
+import { CONTOUR_COLOR, cephContours, tracingSegments } from "../lib/ceph/overlay";
 import { analyse, mmPerPx } from "../lib/derive";
 import { dist } from "../lib/geometry";
 import { getImage } from "../lib/storage";
 import type { CVMStage, Visit } from "../lib/types";
+import type { Focus } from "../lib/diagnosis";
 
 const CVM: [CVMStage, string][] = [
   ["CS1", "Tepi bawah C2–C4 datar; C3, C4 trapesium. Puncak dalam ≥2 tahun."],
@@ -24,7 +25,7 @@ const CVM: [CVMStage, string][] = [
 
 const GROUPS: LandmarkGroup[] = ["Cranial base", "Maxilla", "Mandible", "Dental", "Soft tissue"];
 
-export function CephTab() {
+export function CephTab({ focus }: { focus?: Focus | null }) {
   const { visit, patient, settings, updateVisit, apiKey } = useStore();
   const ceph = visit.ceph;
   const cephImages = visit.images.filter((i) => i.kind === "ceph");
@@ -34,6 +35,11 @@ export function CephTab() {
   const firstMissing = LANDMARKS.find((l) => !ceph.landmarks[l.id] && !hidden.has(l.id))?.id ?? null;
   const [current, setCurrent] = useState<string | null>(firstMissing);
   const [replaceAll, setReplaceAll] = useState(false);
+  const [contours, setContoursState] = useState(() => localStorage.getItem("ortho-contours") !== "off");
+  const setContours = (on: boolean) => {
+    localStorage.setItem("ortho-contours", on ? "on" : "off");
+    setContoursState(on);
+  };
   const ai = useTask();
   const hover = useHoverGuide();
   /** points placed in this session, newest last; each entry puts back what was there before */
@@ -41,6 +47,15 @@ export function CephTab() {
   const analysis = useMemo(() => analyse(patient, visit, settings), [patient, visit, settings]);
   const scale = mmPerPx(ceph.calibration);
   const unreviewed = new Set(ceph.aiUnreviewed);
+  // a data gap clicked in the report opens here on the point to fix
+  useEffect(() => {
+    if (!focus) return;
+    if (focus.calibrate) setMode("calibrate");
+    else if (focus.landmark) {
+      setMode("trace");
+      setCurrent(focus.landmark);
+    }
+  }, [focus]);
   // undo entries belong to one visit and one image
   useEffect(() => setUndo([]), [visit.id, img?.id]);
   const undoLast = () => {
@@ -212,6 +227,12 @@ export function CephTab() {
         height={img.height}
         points={points}
         lines={lines}
+        polylines={mode === "trace" && contours ? cephContours(ceph.landmarks, scale).map((c) => ({ pts: c.pts, color: CONTOUR_COLOR[c.kind] })) : undefined}
+        toolbar={
+          <label title="Garis anatomi melalui titik yang sudah ditempatkan">
+            <input type="checkbox" checked={contours} onChange={(e) => setContours(e.target.checked)} /> Kontur
+          </label>
+        }
         selectedKey={mode === "trace" ? current : null}
         onPick={onPick}
         onSelectPoint={(k) => mode === "trace" && setCurrent(k)}
@@ -278,6 +299,18 @@ export function CephTab() {
             <div className="callout warn small">
               {unreviewed.size} titik AI (ungu) perlu diperiksa. Menggeser titik menandainya sudah diperiksa.{" "}
               <button type="button" className="link" onClick={() => updateVisit((v) => void (v.ceph.aiUnreviewed = []))}>Tandai semua sudah diperiksa</button>
+            </div>
+          )}
+          {analysis.cephWarnings.length > 0 && (
+            <div className="callout warn small" role="status">
+              <b>Periksa penempatan titik</b>
+              <ul>
+                {analysis.cephWarnings.map((w) => (
+                  <li key={w.text}>
+                    <button type="button" className="link gap-link" onClick={() => { setMode("trace"); setCurrent(w.ids[0]); }}>{w.text}</button>
+                  </li>
+                ))}
+              </ul>
             </div>
           )}
           {GROUPS.map((g) => (

@@ -6,6 +6,8 @@ import { analyse } from "./derive";
 import { diagnose } from "./diagnosis";
 import { emptyVisit, type Patient } from "./types";
 import { toCsv } from "./export";
+import { cephSanity } from "./ceph/sanity";
+import { cephContours } from "./ceph/overlay";
 import { evaluateFace } from "./face";
 
 const rad = (d: number) => (d * Math.PI) / 180;
@@ -423,5 +425,30 @@ describe("face photo analysis", () => {
     const chin = evaluateFace(v, "frontal", "female", 16).find((x) => x.def.id === "F-Chin")!;
     expect(chin.value).toBeCloseTo(3, 6);
     expect(chin.direction).toBe("high");
+  });
+});
+
+describe("landmark sanity check", () => {
+  it("passes a plausible tracing and flags swapped incisor apex and tip", () => {
+    const lm = synthetic();
+    expect(cephSanity(lm, 1).filter((w) => w.ids.includes("LIA"))).toEqual([]);
+    const swapped = { ...lm, LIT: lm.LIA, LIA: lm.LIT };
+    expect(cephSanity(swapped, null).some((w) => w.ids.includes("LIA") && /tertukar/.test(w.text))).toBe(true);
+  });
+
+  it("flags Or behind Po and an implausible S–N length", () => {
+    const lm = { ...synthetic(), Or: { x: -40, y: 20 } };
+    expect(cephSanity(lm, null).some((w) => w.ids[0] === "Or")).toBe(true);
+    expect(cephSanity(synthetic(), 0.5).some((w) => /S–N/.test(w.text))).toBe(true);
+  });
+});
+
+describe("anatomical contours", () => {
+  it("draws the mandible, incisor and soft tissue only from placed points", () => {
+    const c = cephContours(synthetic(), 1);
+    expect(c.some((x) => x.kind === "bone")).toBe(true);
+    expect(c.some((x) => x.kind === "tooth")).toBe(true);
+    expect(c.some((x) => x.kind === "soft")).toBe(false);
+    expect(cephContours({}, null)).toEqual([]);
   });
 });

@@ -9,6 +9,7 @@ function Select<K extends keyof Clinical>({ k, label, options, labels }: { k: K;
     <label className="field">
       <span>{label}</span>
       <select
+        id={`f-${String(k)}`}
         value={(visit.clinical[k] as string | undefined) ?? ""}
         onChange={(e) => updateVisit((v) => void ((v.clinical as Record<string, unknown>)[k] = e.target.value || undefined))}
       >
@@ -28,6 +29,7 @@ function Num<K extends keyof Clinical>({ k, label, step = 0.5 }: { k: K; label: 
     <label className="field">
       <span>{label}</span>
       <input
+        id={`f-${String(k)}`}
         type="number"
         step={step}
         value={val ?? ""}

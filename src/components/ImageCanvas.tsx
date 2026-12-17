@@ -281,7 +281,7 @@ export function ImageCanvas({
         {url && <image href={url} x={0} y={0} width={width} height={height} style={{ filter }} />}
         {showLines &&
           polylines.map((pl, i) => (
-            <polyline key={`pl${i}`} points={pl.pts.map((p) => `${p.x},${p.y}`).join(" ")} fill="none" stroke={pl.color ?? "#f2c14e"} strokeWidth={2 * kk} />
+            <polyline key={`pl${i}`} points={pl.pts.map((p) => `${p.x},${p.y}`).join(" ")} fill="none" stroke={pl.color ?? "#f2c14e"} strokeWidth={2 * kk} strokeLinejoin="round" strokeLinecap="round" />
           ))}
         {showLines &&
           lines.map((l, i) => {

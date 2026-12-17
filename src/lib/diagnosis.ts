@@ -39,9 +39,18 @@ export interface Diagnosis {
   options: ExtractionOption[];
   alternatives: string[];
   cautions: string[];
-  dataGaps: string[];
+  dataGaps: DataGap[];
   archScores: Record<Arch, { score: number; reasons: string[] } | null>;
 }
+
+/** A missing or doubtful record, with where to fix it. */
+export interface DataGap {
+  text: string;
+  tab: "ceph" | "models" | "clinical" | "face" | "records";
+  focus?: { landmark?: string; arch?: Arch; field?: string; calibrate?: boolean };
+}
+
+export type Focus = NonNullable<DataGap["focus"]>;
 
 const fmt = (n: number, d = 1) => (n > 0 ? "+" : "") + n.toFixed(d);
 
@@ -478,22 +487,24 @@ function substitute(teeth: number[], compromised: number[], missing: number[]): 
 
 export function diagnose(patient: Patient, visit: Visit, a: Analysis): Diagnosis {
   const c = visit.clinical;
-  const dataGaps: string[] = [];
+  const dataGaps: DataGap[] = [];
+  const gap = (text: string, tab: DataGap["tab"], focus?: DataGap["focus"]) => dataGaps.push({ text, tab, focus });
   const cephCount = Object.keys(visit.ceph.landmarks).length;
-  if (cephCount < 10) dataGaps.push("Tracing sefalometri belum lengkap.");
+  if (cephCount < 10) gap("Tracing sefalometri belum lengkap.", "ceph");
   const hidden = visit.ceph.notVisible ?? [];
   if (hidden.length) {
     const skipped = a.ceph.filter((r) => r.hidden.length).map((r) => r.def.label);
-    dataGaps.push(`Titik tidak terlihat pada sefalogram: ${hidden.join(", ")}.${skipped.length ? ` Pengukuran yang dilewati: ${skipped.join(", ")}.` : ""}`);
+    gap(`Titik tidak terlihat pada sefalogram: ${hidden.join(", ")}.${skipped.length ? ` Pengukuran yang dilewati: ${skipped.join(", ")}.` : ""}`, "ceph", { landmark: hidden[0] });
   }
-  if (!a.cephCalibrated && cephCount > 0) dataGaps.push("Sefalogram belum dikalibrasi: ukuran milimeter (Wits, U1–NA mm, E-line, McNamara) belum ada.");
-  if (visit.ceph.aiUnreviewed.length) dataGaps.push(`${visit.ceph.aiUnreviewed.length} titik hasil AI belum diperiksa.`);
-  if (a.upper.required == null) dataGaps.push(`Lebar gigi rahang atas belum ada: ${a.upper.missingTeeth.join(", ")}.`);
-  if (a.lower.required == null) dataGaps.push(`Lebar gigi rahang bawah belum ada: ${a.lower.missingTeeth.join(", ")}.`);
-  if (a.upper.available == null) dataGaps.push("Perimeter lengkung rahang atas belum diukur.");
-  if (a.lower.available == null) dataGaps.push("Perimeter lengkung rahang bawah belum diukur.");
-  if (!c.molarRight || !c.molarLeft) dataGaps.push("Relasi molar belum dicatat.");
-  if (c.overjet == null || c.overbite == null) dataGaps.push("Overjet atau overbite belum dicatat.");
+  for (const w of a.cephWarnings) gap(`Periksa titik: ${w.text}`, "ceph", { landmark: w.ids[0] });
+  if (!a.cephCalibrated && cephCount > 0) gap("Sefalogram belum dikalibrasi: ukuran milimeter (Wits, U1–NA mm, E-line, McNamara) belum ada.", "ceph", { calibrate: true });
+  if (visit.ceph.aiUnreviewed.length) gap(`${visit.ceph.aiUnreviewed.length} titik hasil AI belum diperiksa.`, "ceph", { landmark: visit.ceph.aiUnreviewed[0] });
+  if (a.upper.required == null) gap(`Lebar gigi rahang atas belum ada: ${a.upper.missingTeeth.join(", ")}.`, "models", { arch: "upper" });
+  if (a.lower.required == null) gap(`Lebar gigi rahang bawah belum ada: ${a.lower.missingTeeth.join(", ")}.`, "models", { arch: "lower" });
+  if (a.upper.available == null) gap("Perimeter lengkung rahang atas belum diukur.", "models", { arch: "upper" });
+  if (a.lower.available == null) gap("Perimeter lengkung rahang bawah belum diukur.", "models", { arch: "lower" });
+  if (!c.molarRight || !c.molarLeft) gap("Relasi molar belum dicatat.", "clinical", { field: c.molarRight ? "molarLeft" : "molarRight" });
+  if (c.overjet == null || c.overbite == null) gap("Overjet atau overbite belum dicatat.", "clinical", { field: c.overjet == null ? "overjet" : "overbite" });
 
   const growth = growthStatus(visit.ceph.cvm, a.age, patient.sex);
   const sag = skeletalSagittal(a, patient.sex);

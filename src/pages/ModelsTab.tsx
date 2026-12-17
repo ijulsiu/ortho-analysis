@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useState } from "react";
+import type { Focus } from "../lib/diagnosis";
 import { ImageCanvas, type CanvasLine, type CanvasPoint } from "../components/ImageCanvas";
 import { SpaceSummary } from "../components/SpaceSummary";
 import { useStore, useTask } from "../hooks";
@@ -15,9 +16,12 @@ type Mode = "calibrate" | "teeth" | "perimeter" | "canine" | "premolar" | "molar
 type WidthKind = "canine" | "premolar" | "molar";
 
 
-export function ModelsTab() {
+export function ModelsTab({ focus }: { focus?: Focus | null }) {
   const { visit, patient, settings, updateVisit, apiKey } = useStore();
-  const [arch, setArch] = useState<Arch>("upper");
+  const [arch, setArch] = useState<Arch>(focus?.arch ?? "upper");
+  useEffect(() => {
+    if (focus?.arch) setArch(focus.arch);
+  }, [focus]);
   const [mode, setMode] = useState<Mode>("teeth");
   const [cursor, setCursor] = useState<{ tooth: number; side: "m" | "d" }>({ tooth: MOLAR_TO_MOLAR.upper[0], side: "m" });
   const ai = useTask();

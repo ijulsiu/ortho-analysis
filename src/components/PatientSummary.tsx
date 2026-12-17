@@ -192,7 +192,7 @@ export function PatientSummary({ patient, visit, a, d, lang }: { patient: Patien
     <article className="panel stack patient-summary" lang={lang}>
       {d.dataGaps.length > 0 && (
         <div className="callout warn noprint" lang="en">
-          <b>Records incomplete.</b> This summary uses only what is recorded. Complete these before giving it to the patient: {d.dataGaps.join(" ")}
+          <b>Records incomplete.</b> This summary uses only what is recorded. Complete these before giving it to the patient: {d.dataGaps.map((g) => g.text).join(" ")}
         </div>
       )}
       <h1>{t.title}</h1>

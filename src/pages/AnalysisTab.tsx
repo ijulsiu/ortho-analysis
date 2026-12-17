@@ -7,8 +7,8 @@ import { CsvStyleSelect } from "../components/CsvStyleSelect";
 import { downloadBlob, downloadCsv, fileStem, renderTracingPng, visitRows } from "../lib/export";
 import { getImage } from "../lib/storage";
 import { aiErrorMessage, aiReport } from "../lib/ai";
-import { analyse, type Analysis } from "../lib/derive";
-import { type Diagnosis, type Finding, diagnose } from "../lib/diagnosis";
+import { analyse, mmPerPx, type Analysis } from "../lib/derive";
+import { type DataGap, type Diagnosis, type Finding, diagnose } from "../lib/diagnosis";
 import { toothName } from "../lib/teeth";
 import { presetOf } from "../lib/ceph/norms";
 import type { Patient, Visit } from "../lib/types";
@@ -62,7 +62,7 @@ function caseSummary(p: Patient, v: Visit, a: Analysis, d: Diagnosis): string {
   lines.push("", "Panoramic chart (non-present teeth):", JSON.stringify(v.pano.teeth), v.pano.findings);
   lines.push("", "Rule-based assessment:", d.headline, `Decision: ${d.decision}`, ...d.decisionReasons);
   for (const o of d.options) lines.push(`Option ${o.label}: ${o.teeth.join(", ")}. ${o.rationale}`);
-  lines.push(...d.dataGaps.map((g) => `Data gap: ${g}`));
+  lines.push(...d.dataGaps.map((g) => `Data gap: ${g.text}`));
   return lines.join("\n");
 }
 
@@ -81,7 +81,7 @@ function useTracingPng(visit: Visit): { blob: Blob | null; url: string | null } 
     (async () => {
       const img = await getImage(imgId);
       if (!img || !alive) return;
-      const blob = await renderTracingPng(img, lm);
+      const blob = await renderTracingPng(img, lm, 1800, mmPerPx(visit.ceph.calibration));
       if (!alive) return;
       url = URL.createObjectURL(blob);
       setOut({ blob, url });
@@ -90,11 +90,11 @@ function useTracingPng(visit: Visit): { blob: Blob | null; url: string | null } 
       alive = false;
       if (url) URL.revokeObjectURL(url);
     };
-  }, [imgId, lm]);
+  }, [imgId, lm, visit.ceph.calibration]);
   return out;
 }
 
-export function AnalysisTab() {
+export function AnalysisTab({ onGo }: { onGo?: (g: DataGap) => void }) {
   const { patient, visit, settings, apiKey, updateVisit } = useStore();
   const a = useMemo(() => analyse(patient, visit, settings), [patient, visit, settings]);
   const d = useMemo(() => diagnose(patient, visit, a), [patient, visit, a]);
@@ -145,7 +145,13 @@ export function AnalysisTab() {
         {d.dataGaps.length > 0 && (
           <div className="callout warn">
             <b>Data belum lengkap.</b> Kesimpulan di bawah hanya memakai data yang tersedia.
-            <ul>{d.dataGaps.map((g) => <li key={g}>{g}</li>)}</ul>
+            <ul>
+              {d.dataGaps.map((g) => (
+                <li key={g.text}>
+                  {onGo ? <button type="button" className="link gap-link" onClick={() => onGo(g)}>{g.text}</button> : g.text}
+                </li>
+              ))}
+            </ul>
           </div>
         )}
       </section>

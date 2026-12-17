@@ -5,6 +5,7 @@ import { type ArchSpace, type BoltonResult, type CareyResult, type HowesResult, 
 import type { ArchModel, Calibration, Patient, Settings, Visit } from "./types";
 import { ageAt } from "./types";
 import { evaluateFace } from "./face";
+import { type SanityWarning, cephSanity } from "./ceph/sanity";
 import { type Arch, MEAN_WIDTH, MOLAR_TO_MOLAR, ARCH_ORDER } from "./teeth";
 
 export function mmPerPx(cal: Calibration | undefined): number | null {
@@ -131,6 +132,8 @@ export interface Analysis {
   };
   howes: Record<Arch, HowesResult | null>;
   carey: CareyResult | null;
+  /** landmark placements that look anatomically wrong */
+  cephWarnings: SanityWarning[];
   /** soft tissue measures from the extraoral photos */
   face: { profile: MeasureResult[]; frontal: MeasureResult[] };
 }
@@ -185,6 +188,7 @@ export function analyse(patient: Patient, visit: Visit, settings: Settings): Ana
       lower: howesFor(widths, "lower", lowerM, aw(lowerM).premolar),
     },
     carey: carey(lower.archDiscrepancy),
+    cephWarnings: cephSanity(visit.ceph.landmarks, scale, ceph),
     face: { profile: evaluateFace(visit, "profile", patient.sex, age), frontal: evaluateFace(visit, "frontal", patient.sex, age) },
   };
 }
