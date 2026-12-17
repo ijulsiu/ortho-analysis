@@ -27,7 +27,7 @@ export interface Norm {
   sd: number;
 }
 
-export type AnalysisGroup = "Steiner" | "Downs" | "Tweed" | "McNamara" | "Wits" | "Jarabak / vertical" | "Dental" | "Soft tissue";
+export type AnalysisGroup = "Steiner" | "Eastman" | "Downs" | "Tweed" | "McNamara" | "Wits" | "Jarabak / vertical" | "Dental" | "Soft tissue";
 
 export interface MeasureDef {
   id: string;
@@ -99,6 +99,15 @@ export function mcnamaraExpected(coA: number): { coGn: number; lafh: number } {
 function coA(ctx: CephContext) {
   const { lm } = ctx;
   return lm.Co && lm.A ? mm(ctx, dist(lm.Co, lm.A)) : null;
+}
+
+/** Eastman correction of ANB for the SNA reading; valid only when SN to maxillary plane is 5-11 degrees. */
+export function eastmanAnb({ lm }: CephContext): number | null {
+  const snpp = lineAngle(lm.S!, lm.N!, lm.ANS!, lm.PNS!);
+  if (snpp < 5 || snpp > 11) return null;
+  const sna = angleAt(lm.S!, lm.N!, lm.A!);
+  const anb = sna - angleAt(lm.S!, lm.N!, lm.B!);
+  return anb - 0.5 * (sna - 81);
 }
 
 export const MEASURES: MeasureDef[] = [
@@ -197,6 +206,18 @@ export const MEASURES: MeasureDef[] = [
     compute: (ctx) => mm(ctx, anteriorDistance(ctx.lm, ctx.lm.UIT!, ctx.lm.A!, ctx.lm.Pog!)),
     low: "Upper incisor retrusive", high: "Upper incisor protrusive",
   },
+  // Eastman
+  {
+    id: "MMPA", label: "MMPA (maxillary–mandibular planes)", group: "Eastman", unit: "°", requires: ["ANS", "PNS", "Go", "Me"], norm: fixed(27, 5),
+    compute: ({ lm }) => lineAngle(lm.ANS!, lm.PNS!, lm.Go!, lm.Me!),
+    low: "Low angle (hypodivergent)", high: "High angle (hyperdivergent)",
+  },
+  {
+    id: "ANB-corr", label: "ANB, Eastman-corrected", group: "Eastman", unit: "°", requires: ["S", "N", "A", "B", "ANS", "PNS"], norm: fixed(3, 2),
+    compute: eastmanAnb,
+    low: "Skeletal Class III tendency", high: "Skeletal Class II tendency",
+    note: "ANB minus 0.5° for each degree SNA is above 81° (plus 0.5° for each degree below). Shown only when SN–maxillary plane is 5–11°.",
+  },
   // Tweed
   {
     id: "FMA", label: "FMA (FH–MP)", group: "Tweed", unit: "°", requires: ["Po", "Or", "Go", "Me"], norm: fixed(25, 4),
@@ -242,7 +263,8 @@ export const MEASURES: MeasureDef[] = [
   },
   {
     id: "Pog-Nperp", label: "Pog to N-perpendicular", group: "McNamara", unit: "mm", requires: ["Po", "Or", "N", "Pog"],
-    norm: (ctx) => (ctx.ageYears != null && ctx.ageYears < 12 ? { mean: -7, sd: 2 } : ctx.sex === "male" ? { mean: 2, sd: 2 } : { mean: 0, sd: 2 }),
+    // McNamara 1984: mixed dentition -8 to -6 mm, adult female -4 to 0 mm, adult male -2 to +2 mm
+    norm: (ctx) => (ctx.ageYears != null && ctx.ageYears < 12 ? { mean: -7, sd: 2 } : ctx.sex === "male" ? { mean: 0, sd: 2 } : { mean: -2, sd: 2 }),
     compute: (ctx) => mm(ctx, dot(sub(ctx.lm.Pog!, ctx.lm.N!), fhAnterior(ctx.lm))),
     low: "Mandible retrusive", high: "Mandible protrusive",
   },

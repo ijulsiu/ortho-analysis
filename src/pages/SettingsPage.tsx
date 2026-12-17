@@ -118,6 +118,10 @@ export function SettingsPage({ data, apiKey, onApiKey, onReplace, onSettings }: 
         </label>
         <p className="muted">{preset.description}</p>
         <p className="muted small">
+          Skeletal Class I: {preset.eastmanCorrection ? "Eastman-corrected ANB" : "ANB"} {preset.anbClassI?.low ?? 0}° to {preset.anbClassI?.high ?? 4}°.
+          {preset.anbClassI ? ` Source: ${preset.anbClassI.source}` : ""}
+        </p>
+        <p className="muted small">
           The Mean and SD columns override the norm set for one measure. Leave them blank to use the set. Overrides are saved in this browser and in backups.
         </p>
         <table>

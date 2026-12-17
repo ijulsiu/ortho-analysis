@@ -1,4 +1,4 @@
-import { effectiveNorms } from "./ceph/norms";
+import { type AnbRule, anbRule, effectiveNorms } from "./ceph/norms";
 import { dist, smoothCurveLength } from "./geometry";
 import { type CephContext, type MeasureResult, evaluate, resultMap } from "./ceph/analyses";
 import { type ArchSpace, type BoltonResult, type PontResult, type Widths, archSpace, bolton, pont } from "./space";
@@ -121,6 +121,8 @@ export interface Analysis {
   pont: PontResult | null;
   /** where each arch's photo scale came from; null when the arch photo is not scaled */
   scaleSource: Record<Arch, ScaleSource | null>;
+  /** skeletal class limits from the chosen norm set */
+  anbRule: AnbRule;
   archWidths: {
     upper: Partial<Record<"canine" | "premolar" | "molar", number>>;
     lower: Partial<Record<"canine" | "premolar" | "molar", number>>;
@@ -165,6 +167,7 @@ export function analyse(patient: Patient, visit: Visit, settings: Settings): Ana
     bolton: boltonFor(widths, visit),
     scaleSource: { upper: archScale(visit.models.upper)?.source ?? null, lower: archScale(visit.models.lower)?.source ?? null },
     pont: pont(widths, upperArchWidths.premolar, upperArchWidths.molar),
+    anbRule: anbRule(settings),
     archWidths: { upper: upperArchWidths, lower: aw(lowerM) },
   };
 }

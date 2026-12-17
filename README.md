@@ -39,6 +39,8 @@ Steiner, Downs, Tweed (FMA, IMPA, FMIA), McNamara, Wits, Jarabak and Björk, den
 
 Default norms are published values, mostly from Caucasian samples. Under **Settings & backup**, the norm set can be switched to **Deutero-Malay (partial)**. Only SNA, SNB, ANB and the interincisal angle change in this set; every value shows its source. Check those values against the original papers, and type your department's full table into the Mean and SD override columns. Overrides apply on top of the set.
 
+The **Eastman (Indonesian teaching, umeds)** set uses the Eastman standard taught in Indonesian dental schools: SNA 81±3, SNB 78±3, ANB 3±2, MMPA 27±5, FMPA 27±5, U1 to maxillary plane 109±6, L1 to mandibular plane 93±6, interincisal 135±10 and nasolabial 100±8. With this set, skeletal class comes from the Eastman-corrected ANB (0.5° per degree SNA differs from 81°, used only when SN to maxillary plane is 5–11°). Class I is ANB 2–4°; the other sets use 0–4°.
+
 The Cephalometric tab has a CVM stage guide (Baccetti 2005) next to the stage selector.
 
 ## AI (optional)

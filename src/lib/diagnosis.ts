@@ -92,17 +92,19 @@ function growthStatus(cvm: CVMStage | undefined, age: number | null, sex: Patien
 }
 
 function skeletalSagittal(a: Analysis, sex: Patient["sex"]): { cls: "I" | "II" | "III" | null; text: string; severe: boolean; findings: Finding[] } {
-  const anb = val(a, "ANB");
+  const rule = a.anbRule ?? { low: 0, high: 4, eastmanCorrection: false };
+  const corrected = rule.eastmanCorrection ? val(a, "ANB-corr") : null;
+  const anb = corrected ?? val(a, "ANB");
   const wits = val(a, "Wits");
   const snfh = val(a, "SN-FH");
   const findings: Finding[] = [];
-  const fromAnb = anb == null ? null : anb > 4 ? "II" : anb < 0 ? "III" : "I";
+  const fromAnb = anb == null ? null : anb > rule.high ? "II" : anb < rule.low ? "III" : "I";
   const witsHigh = sex === "male" ? 1 : 2;
   const witsLow = sex === "male" ? -3 : -2;
   const fromWits = wits == null ? null : wits > witsHigh ? "II" : wits < witsLow ? "III" : "I";
   let cls: "I" | "II" | "III" | null = fromAnb ?? fromWits;
   const parts: string[] = [];
-  if (anb != null) parts.push(`ANB ${anb.toFixed(1)}°`);
+  if (anb != null) parts.push(`${corrected != null ? "Eastman-corrected ANB" : "ANB"} ${anb.toFixed(1)}°`);
   if (wits != null) parts.push(`Wits ${fmt(wits)} mm`);
   const snOff = snfh != null && (snfh < 4 || snfh > 10);
   if (fromAnb && fromWits && fromAnb !== fromWits) {
@@ -110,10 +112,10 @@ function skeletalSagittal(a: Analysis, sex: Patient["sex"]): { cls: "I" | "II" |
     findings.push({
       domain: "Skeletal",
       level: "minor",
-      text: `ANB suggests Class ${fromAnb} but Wits suggests Class ${fromWits}.${snOff ? ` SN–FH is ${snfh!.toFixed(1)}°, so the SN-based ANB is less reliable; Wits used.` : " Check occlusal plane and N position; ANB used."}`,
+      text: `${corrected != null ? "Eastman-corrected ANB" : "ANB"} suggests Class ${fromAnb} but Wits suggests Class ${fromWits}.${snOff ? ` SN–FH is ${snfh!.toFixed(1)}°, so the SN-based ANB is less reliable; Wits used.` : " Check occlusal plane and N position; ANB used."}`,
     });
   }
-  const severe = (anb != null && (anb > 7 || anb < -2)) || (wits != null && (wits > 6 || wits < -6));
+  const severe = (anb != null && (anb > rule.high + 3 || anb < rule.low - 2)) || (wits != null && (wits > 6 || wits < -6));
   let origin = "";
   if (cls === "II" || cls === "III") {
     const sna = sev(a, "SNA");
@@ -140,9 +142,16 @@ function verticalPattern(a: Analysis): { pattern: Diagnosis["verticalPattern"]; 
   const sngogn = val(a, "SN-GoGn");
   const jar = val(a, "Jarabak");
   if (fma != null) {
+    const mean = sev(a, "FMA")?.norm?.mean ?? 25;
     used.push(`FMA ${fma.toFixed(1)}°`);
-    if (fma > 30) hyper++;
-    else if (fma < 20) hypo++;
+    if (fma > mean + 5) hyper++;
+    else if (fma < mean - 5) hypo++;
+  }
+  const mmpa = a.anbRule?.eastmanCorrection ? val(a, "MMPA") : null;
+  if (mmpa != null) {
+    used.push(`MMPA ${mmpa.toFixed(1)}°`);
+    if (mmpa > 32) hyper++;
+    else if (mmpa < 22) hypo++;
   }
   if (sngogn != null) {
     used.push(`SN–GoGn ${sngogn.toFixed(1)}°`);

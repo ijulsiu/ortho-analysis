@@ -166,6 +166,44 @@ describe("norm presets", () => {
   });
 });
 
+describe("Eastman norm set", () => {
+  const patient: Patient = { id: "p", name: "Test", sex: "female", ageAtCreation: 16, createdAt: "2026-01-01" };
+  // palatal plane tilted 8 degrees to SN
+  const pp = { ANS: { x: 75, y: 45 }, PNS: { x: 75 - 50 * Math.cos(rad(8)), y: 45 - 50 * Math.sin(rad(8)) } };
+
+  it("computes MMPA and the Eastman-corrected ANB", () => {
+    const r = evaluate({ lm: { ...synthetic(), ...pp }, mmPerPx: 1, sex: "female", ageYears: 16 });
+    const v = Object.fromEntries(r.map((x) => [x.def.id, x.value]));
+    expect(v["SN-PP"]).toBeCloseTo(8, 5);
+    expect(v["ANB-corr"]).toBeCloseTo(1.5, 5); // ANB 2, SNA 82: minus 0.5
+    expect(v.MMPA).toBeCloseTo(v.FMA! - 8, 1); // FH is parallel to SN here
+  });
+
+  it("withholds the corrected ANB when SN to maxillary plane is outside 5-11 degrees", () => {
+    const flat = { ANS: { x: 75, y: 45 }, PNS: { x: 25, y: 45 } };
+    const r = evaluate({ lm: { ...synthetic(), ...flat }, mmPerPx: 1, sex: "female", ageYears: 16 });
+    expect(r.find((x) => x.def.id === "ANB-corr")!.value).toBeNull();
+  });
+
+  it("classifies ANB 1 degree as Class I by default and Class III with Eastman", () => {
+    const visit = emptyVisit("v", "p", "Initial records", "T0");
+    visit.date = "2026-01-01";
+    visit.ceph.landmarks = { ...synthetic(), ...pp, B: fromN(99, 90) };
+    const def = diagnose(patient, visit, analyse(patient, visit, { model: "x", normOverrides: {} }));
+    const east = diagnose(patient, visit, analyse(patient, visit, { model: "x", normPreset: "eastman", normOverrides: {} }));
+    expect(def.skeletalClass).toBe("I");
+    expect(east.skeletalClass).toBe("III");
+    expect(east.skeletalText).toContain("Eastman-corrected ANB 0.5°");
+  });
+
+  it("uses McNamara adult Pog to N-perp norms", () => {
+    const r = (sex: "female" | "male") =>
+      evaluate({ lm: { ...synthetic(), Pog: { x: 60, y: 125 } }, mmPerPx: 1, sex, ageYears: 20 }).find((x) => x.def.id === "Pog-Nperp")!.norm;
+    expect(r("female")).toEqual({ mean: -2, sd: 2 });
+    expect(r("male")).toEqual({ mean: 0, sd: 2 });
+  });
+});
+
 describe("Bolton IPR plan", () => {
   it("spreads a lower anterior excess over the anterior contacts within the caps", async () => {
     const { boltonPlans } = await import("./space");
