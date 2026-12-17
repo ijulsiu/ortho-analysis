@@ -6,6 +6,7 @@ import { analyse } from "./derive";
 import { diagnose } from "./diagnosis";
 import { emptyVisit, type Patient } from "./types";
 import { toCsv } from "./export";
+import { evaluateFace } from "./face";
 
 const rad = (d: number) => (d * Math.PI) / 180;
 const fromN = (deg: number, r: number) => ({ x: 70 + Math.cos(rad(deg)) * r, y: Math.sin(rad(deg)) * r });
@@ -389,5 +390,38 @@ describe("CSV export", () => {
 
   it("uses commas and decimal points for international Excel", () => {
     expect(toCsv([["SNA", 82.5]], "intl")).toContain("SNA,82.5");
+  });
+});
+
+describe("face photo analysis", () => {
+  const visitWith = (profile: Record<string, { x: number; y: number }>, frontal: Record<string, { x: number; y: number }> = {}) => {
+    const v = emptyVisit("v", "p", "Initial records", "T0");
+    v.face = { profile: { landmarks: profile, calibration: {} }, frontal: { landmarks: frontal, calibration: { p1: { x: 0, y: 0 }, p2: { x: 10, y: 0 }, mm: 10 } } };
+    return v;
+  };
+
+  it("measures the nasolabial angle and convexity on a right-facing profile", () => {
+    const v = visitWith({ Cm: { x: 20, y: -5 }, Sn: { x: 0, y: 0 }, Ls: { x: 2, y: 20 }, Gs: { x: -5, y: -80 }, Pgs: { x: -5, y: 80 }, Prn: { x: 30, y: -15 } });
+    const r = Object.fromEntries(evaluateFace(v, "profile", "female", 16).map((x) => [x.def.id, x.value]));
+    expect(r["F-NLA"]).toBeGreaterThan(90);
+    expect(r["F-NLA"]).toBeLessThan(110);
+    expect(r["F-Convexity"]).toBeGreaterThan(0);
+    // millimetre measures wait for a scale
+    expect(r["F-UL-E"]).toBeNull();
+  });
+
+  it("signs the convexity negative for a concave profile, and mirrors for a left-facing photo", () => {
+    const right = visitWith({ Gs: { x: 0, y: -80 }, Sn: { x: -5, y: 0 }, Pgs: { x: 0, y: 80 }, Prn: { x: 25, y: -15 } });
+    const left = visitWith({ Gs: { x: 0, y: -80 }, Sn: { x: 5, y: 0 }, Pgs: { x: 0, y: 80 }, Prn: { x: -25, y: -15 } });
+    const conv = (v: ReturnType<typeof visitWith>) => evaluateFace(v, "profile", "female", 16).find((x) => x.def.id === "F-Convexity")!.value!;
+    expect(conv(right)).toBeLessThan(0);
+    expect(conv(left)).toBeCloseTo(conv(right), 6);
+  });
+
+  it("measures chin deviation toward the patient's left as positive", () => {
+    const v = visitWith({}, { EnR: { x: 40, y: 0 }, EnL: { x: 60, y: 0 }, ExR: { x: 20, y: 0 }, ExL: { x: 80, y: 0 }, Mes: { x: 53, y: 120 } });
+    const chin = evaluateFace(v, "frontal", "female", 16).find((x) => x.def.id === "F-Chin")!;
+    expect(chin.value).toBeCloseTo(3, 6);
+    expect(chin.direction).toBe("high");
   });
 });

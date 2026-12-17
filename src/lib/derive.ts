@@ -4,6 +4,7 @@ import { type CephContext, type MeasureResult, evaluate, resultMap } from "./cep
 import { type ArchSpace, type BoltonResult, type CareyResult, type HowesResult, type PontResult, type Widths, archSpace, bolton, carey, howes, pont } from "./space";
 import type { ArchModel, Calibration, Patient, Settings, Visit } from "./types";
 import { ageAt } from "./types";
+import { evaluateFace } from "./face";
 import { type Arch, MEAN_WIDTH, MOLAR_TO_MOLAR, ARCH_ORDER } from "./teeth";
 
 export function mmPerPx(cal: Calibration | undefined): number | null {
@@ -130,6 +131,8 @@ export interface Analysis {
   };
   howes: Record<Arch, HowesResult | null>;
   carey: CareyResult | null;
+  /** soft tissue measures from the extraoral photos */
+  face: { profile: MeasureResult[]; frontal: MeasureResult[] };
 }
 
 function howesFor(widths: Widths, arch: Arch, m: ArchModel, pontPremolar: number | undefined): HowesResult | null {
@@ -182,5 +185,6 @@ export function analyse(patient: Patient, visit: Visit, settings: Settings): Ana
       lower: howesFor(widths, "lower", lowerM, aw(lowerM).premolar),
     },
     carey: carey(lower.archDiscrepancy),
+    face: { profile: evaluateFace(visit, "profile", patient.sex, age), frontal: evaluateFace(visit, "frontal", patient.sex, age) },
   };
 }

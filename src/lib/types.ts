@@ -1,6 +1,7 @@
 import type { SimInput } from "./simulate";
 import type { Pt } from "./geometry";
 import type { Norm, Sex } from "./ceph/analyses";
+import type { FaceTracing } from "./face";
 import type { ToothStatus } from "./teeth";
 import type { PanoAiReading } from "./pano";
 
@@ -211,6 +212,8 @@ export interface Visit {
   pano: Pano;
   log: TreatmentLog;
   aiReport?: { text: string; createdAt: string; model: string };
+  /** soft tissue tracing on the extraoral profile and frontal photos */
+  face?: FaceTracing;
   /** treatment simulation settings for this visit */
   sim?: SimInput & { option?: string };
 }

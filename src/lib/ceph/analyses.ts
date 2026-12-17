@@ -29,7 +29,7 @@ export interface Norm {
   sd: number;
 }
 
-export type AnalysisGroup = "Steiner" | "Eastman" | "Downs" | "Tweed" | "McNamara" | "Wits" | "Jarabak / vertical" | "Dental" | "Soft tissue";
+export type AnalysisGroup = "Steiner" | "Eastman" | "Downs" | "Tweed" | "McNamara" | "Wits" | "Jarabak / vertical" | "Dental" | "Soft tissue" | "Face profile" | "Face frontal";
 
 export const GROUP_LABEL: Record<AnalysisGroup, string> = {
   Steiner: "Steiner",
@@ -41,6 +41,8 @@ export const GROUP_LABEL: Record<AnalysisGroup, string> = {
   "Jarabak / vertical": "Jarabak / vertikal",
   Dental: "Dental",
   "Soft tissue": "Jaringan lunak",
+  "Face profile": "Foto profil",
+  "Face frontal": "Foto frontal",
 };
 
 export interface MeasureDef {
@@ -423,8 +425,8 @@ export interface MeasureResult {
   needsCalibration: boolean;
 }
 
-export function evaluate(ctx: CephContext, overrides: Record<string, Norm> = {}): MeasureResult[] {
-  return MEASURES.map((def) => {
+export function evaluate(ctx: CephContext, overrides: Record<string, Norm> = {}, defs: MeasureDef[] = MEASURES): MeasureResult[] {
+  return defs.map((def) => {
     const missing = def.requires.filter((id) => !ctx.lm[id]);
     const hidden = missing.filter((id) => ctx.notVisible?.includes(id));
     const needsCalibration = def.unit === "mm" && ctx.mmPerPx == null;

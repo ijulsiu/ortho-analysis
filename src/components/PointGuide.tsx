@@ -4,6 +4,7 @@ import { LANDMARK_BY_ID, TRACING_LINES } from "../lib/ceph/landmarks";
 import { CEPH_SCHEMA_POINT, LANDMARK_TIP } from "../lib/guides";
 import type { Pt } from "../lib/geometry";
 import { type Arch, MEAN_WIDTH } from "../lib/teeth";
+import { FACE_LANDMARKS, FACE_LINES, type FaceView } from "../lib/face";
 
 /*
   Point guides: a schematic of where each tracing point goes. The diagrams are drawn in code
@@ -356,5 +357,66 @@ function Popover({ rect, children }: { rect: DOMRect; children: ReactNode }) {
       {children}
     </div>,
     document.body,
+  );
+}
+
+/* ---------- face photos ---------- */
+
+const FACE_DEF = (view: FaceView, id: string) => FACE_LANDMARKS[view].find((l) => l.id === id);
+
+export function FaceDiagram({ view, id, className }: { view: FaceView; id: string; className?: string }) {
+  const defs = FACE_LANDMARKS[view];
+  const P = Object.fromEntries(defs.map((d) => [d.id, d.at])) as Record<string, Pt>;
+  const target = P[id];
+  const lines = FACE_LINES[view].filter(([a, b]) => a === id || b === id);
+  const path = (pts: Pt[]) => "M" + pts.map((p) => `${p.x},${p.y}`).join(" L");
+  return (
+    <svg viewBox={view === "profile" ? "20 10 200 290" : "10 10 220 290"} className={className ?? "guide-diagram"} role="img" aria-label={`Skema foto ${view === "profile" ? "profil" : "frontal"}, titik ${id} ditandai`}>
+      <rect x="0" y="0" width="240" height="300" fill={C.bg} />
+      {view === "profile" ? (
+        <g fill="none" stroke={C.bone} strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round">
+          {/* back of the head, crown, then the profile line from trichion to the neck */}
+          <path d={`M60,${300} C52,250 40,200 42,150 C44,80 70,30 118,32`} />
+          <path d={path([P.Tr, { x: 140, y: 50 }, P.Gs, P.Ns, { x: 170, y: 125 }, P.Prn, P.Cm, P.Sn, { x: 163, y: 178 }, P.Ls, P.Stm, P.Li, { x: 160, y: 216 }, P.Sm, { x: 158, y: 236 }, P.Pgs, { x: 156, y: 260 }, P.Mes, { x: 118, y: 274 }, { x: 102, y: 300 }])} />
+          <path d="M120,112 C126,108 134,108 138,112" />
+          <path d="M84,140 C72,138 68,160 76,174 C80,180 88,178 90,170" />
+        </g>
+      ) : (
+        <g fill="none" stroke={C.bone} strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round">
+          <path d="M120,24 C70,24 46,70 48,130 C50,190 74,262 120,276 C166,262 190,190 192,130 C194,70 170,24 120,24 Z" />
+          <path d="M66,30 C80,18 160,18 174,30" />
+          <path d="M66,104 C78,96 98,96 108,102" />
+          <path d="M132,102 C142,96 162,96 174,104" />
+          <ellipse cx="88" cy="114" rx="16" ry="6" />
+          <ellipse cx="152" cy="114" rx="16" ry="6" />
+          <path d="M112,120 L110,156 M128,120 L130,156" />
+          <path d="M103,164 C108,172 132,172 137,164" />
+          <path d="M97,206 C108,200 132,200 143,206 C132,214 108,214 97,206 Z" />
+        </g>
+      )}
+      {lines.map(([a, b]) => (
+        <line key={a + b} x1={P[a].x} y1={P[a].y} x2={P[b].x} y2={P[b].y} stroke={a === "Prn" ? C.yellow : C.line} strokeWidth="1.4" strokeDasharray="5 3" />
+      ))}
+      {defs.map((d) => (d.id === id ? null : <circle key={d.id} cx={d.at.x} cy={d.at.y} r="2" fill={C.text} opacity=".55" />))}
+      {target && <Target p={target} r={4} />}
+    </svg>
+  );
+}
+
+export function faceGuideText(view: FaceView, id: string): { title: string; what: string; how: string } {
+  const d = FACE_DEF(view, id);
+  return { title: d ? `${d.id} · ${d.name}` : id, what: d?.hint ?? "", how: d?.tip ?? "" };
+}
+
+export function FaceGuideCard({ view, id }: { view: FaceView; id: string }) {
+  const g = faceGuideText(view, id);
+  return (
+    <div className="guide-card">
+      <div className="guide-title">{g.title}</div>
+      <FaceDiagram view={view} id={id} />
+      <p>{g.what}</p>
+      {g.how && <p><b>Cara:</b> {g.how}</p>}
+      <p className="small muted">{view === "profile" ? "Skema, tidak berskala. Wajah menghadap ke kanan." : "Skema, tidak berskala. Kanan pasien ada di kiri gambar."}</p>
+    </div>
   );
 }

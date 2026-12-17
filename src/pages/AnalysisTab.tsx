@@ -45,6 +45,11 @@ function caseSummary(p: Patient, v: Visit, a: Analysis, d: Diagnosis): string {
   lines.push("", "Cephalometric values (value | norm mean ± SD):");
   for (const r of a.ceph) if (r.value != null) lines.push(`- ${r.def.label}: ${r.value.toFixed(1)}${r.def.unit}${r.norm ? ` | ${r.norm.mean.toFixed(1)} ± ${r.norm.sd}` : ""}`);
   if (!a.cephCalibrated) lines.push("(Cephalogram not calibrated: millimetre values unavailable.)");
+  const face = [...a.face.profile, ...a.face.frontal].filter((r) => r.value != null);
+  if (face.length) {
+    lines.push("", "Extraoral photo soft tissue values (value | norm mean ± SD):");
+    for (const r of face) lines.push(`- ${r.def.label}: ${r.value!.toFixed(1)}${r.def.unit}${r.norm ? ` | ${r.norm.mean.toFixed(1)} ± ${r.norm.sd}` : ""}`);
+  }
   lines.push("", "Clinical:", JSON.stringify(v.clinical));
   lines.push("", "Space analysis:");
   for (const s of [a.upper, a.lower]) {
@@ -222,6 +227,13 @@ export function AnalysisTab() {
           <SpaceSummary analysis={a} />
         </section>
       </div>
+
+      {[...a.face.profile, ...a.face.frontal].some((r) => r.value != null) && (
+        <section className="panel">
+          <h2>Analisis foto wajah</h2>
+          <MeasureTable results={[...a.face.profile, ...a.face.frontal]} compact />
+        </section>
+      )}
 
       <section className="panel stack">
         <div className="row noprint" style={{ justifyContent: "space-between" }}>

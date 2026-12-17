@@ -1,5 +1,6 @@
 import type { Analysis } from "./derive";
 import type { ArchSpace } from "./space";
+import type { MeasureResult } from "./ceph/analyses";
 import { type Arch, type ToothStatus, toothName } from "./teeth";
 import { COMPROMISING, PANO_CONDITION_LABEL, type PanoCondition } from "./pano";
 import { CLINICAL_VALUE_LABEL, MOLAR_CLASS_LABEL, type CVMStage, type Clinical, type MolarClass, type Pano, type Patient, type Visit } from "./types";
@@ -70,6 +71,15 @@ function val(a: Analysis, id: string): number | null {
 
 function sev(a: Analysis, id: string) {
   return a.ceph.find((r) => r.def.id === id);
+}
+
+function faceSev(a: Analysis, id: string) {
+  return [...a.face.profile, ...a.face.frontal].find((r) => r.def.id === id);
+}
+
+/** the first result that has a value */
+function pick(...rs: (MeasureResult | undefined)[]) {
+  return rs.find((r) => r?.value != null) ?? rs[0];
 }
 
 function molarFamily(m?: MolarClass): "I" | "II" | "III" | null {
@@ -270,10 +280,11 @@ function transverseFindings(a: Analysis, c: Clinical): Finding[] {
 
 function softTissueFindings(a: Analysis, c: Clinical): { findings: Finding[]; protrusive: boolean; retrusive: boolean } {
   const out: Finding[] = [];
-  const ul = sev(a, "UL-E");
-  const ll = sev(a, "LL-E");
-  const nl = sev(a, "Nasolabial");
-  const cv = sev(a, "SoftConvexity");
+  // the cephalogram decides when it has the value; the profile photo fills the gap when it does not
+  const ul = pick(sev(a, "UL-E"), faceSev(a, "F-UL-E"));
+  const ll = pick(sev(a, "LL-E"), faceSev(a, "F-LL-E"));
+  const nl = pick(sev(a, "Nasolabial"), faceSev(a, "F-NLA"));
+  const cv = pick(sev(a, "SoftConvexity"), faceSev(a, "F-Convexity"));
   const protrusive = (ul?.direction === "high" || ll?.direction === "high") && nl?.direction !== "high";
   const retrusive = (ul?.direction === "low" && ll?.direction === "low") || nl?.direction === "high" || cv?.direction === "low";
   for (const r of [ul, ll, nl, cv]) {
@@ -282,6 +293,18 @@ function softTissueFindings(a: Analysis, c: Clinical): { findings: Finding[]; pr
         domain: "Soft tissue",
         level: r.severity === "marked" ? "major" : "minor",
         text: `${r.direction === "high" ? r.def.high : r.def.low} (${r.def.label} ${r.value.toFixed(1)}${r.def.unit}).`,
+      });
+    }
+  }
+  const used = new Set([ul, ll, nl, cv]);
+  for (const [view, list] of [["Foto profil", a.face.profile], ["Foto frontal", a.face.frontal]] as const) {
+    for (const r of list) {
+      // hairline height is not an orthodontic finding
+      if (used.has(r) || r.def.id === "F-Upper3" || !r.direction || r.value == null) continue;
+      out.push({
+        domain: "Soft tissue",
+        level: r.severity === "marked" ? "major" : "minor",
+        text: `${view}: ${r.direction === "high" ? r.def.high : r.def.low} (${r.def.label} ${r.value.toFixed(1)}${r.def.unit}).`,
       });
     }
   }

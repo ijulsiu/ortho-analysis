@@ -1,6 +1,6 @@
 import { type AnalysisGroup, type MeasureResult, GROUP_LABEL } from "../lib/ceph/analyses";
 
-const ORDER: AnalysisGroup[] = ["Steiner", "Eastman", "Downs", "Tweed", "McNamara", "Wits", "Jarabak / vertical", "Dental", "Soft tissue"];
+const ORDER: AnalysisGroup[] = ["Steiner", "Eastman", "Downs", "Tweed", "McNamara", "Wits", "Jarabak / vertical", "Dental", "Soft tissue", "Face profile", "Face frontal"];
 
 function ZBar({ z }: { z: number }) {
   const clamped = Math.max(-3, Math.min(3, z));

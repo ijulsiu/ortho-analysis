@@ -192,7 +192,7 @@ export function SimulationTab() {
             </tbody>
           </table>
           {archRows.some((r) => r.base == null) && (
-            <p className="small muted">† Berjejal belum diukur untuk rahang ini, jadi hasilnya hanya menghitung pergerakan insisif dan ruang ekstraksi. Trace lengkung di tab Ukuran gigi & ruang.</p>
+            <p className="small muted">† Berjejal belum diukur untuk rahang ini, jadi hasilnya hanya menghitung pergerakan insisif dan ruang ekstraksi. Trace lengkung di tab Gigi & ruang.</p>
           )}
           {archRows.some((r) => r.assumed) && <p className="small muted">* Lebar gigi belum diukur; diasumsikan {ASSUMED_PREMOLAR} mm per premolar.</p>}
           {archRows.map((r) =>

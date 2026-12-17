@@ -1,6 +1,7 @@
 import { GROUP_LABEL, MEASURES } from "./ceph/analyses";
 import { extendSegment, tracingSegments } from "./ceph/overlay";
 import type { Analysis } from "./derive";
+import { FRONTAL_MEASURES, PROFILE_MEASURES } from "./face";
 import type { Pt } from "./geometry";
 import { ARCH_ORDER } from "./teeth";
 import type { Patient, Visit } from "./types";
@@ -58,6 +59,13 @@ export function visitRows(p: Patient, v: Visit, a: Analysis): Cell[][] {
   for (const r of a.ceph) {
     const note = r.hidden.length ? `dilewati: ${r.hidden.join(", ")} tidak terlihat` : r.value == null && r.missing.length ? `belum ditempatkan: ${r.missing.join(", ")}` : r.needsCalibration ? "butuh kalibrasi" : "";
     rows.push([GROUP_LABEL[r.def.group], r.def.label, r.value, r.def.unit, r.norm?.mean, r.norm?.sd, r.z, STATUS(r.z, r.direction), note]);
+  }
+  for (const [title, list] of [["FOTO PROFIL", a.face.profile], ["FOTO FRONTAL", a.face.frontal]] as const) {
+    if (!list.some((r) => r.value != null)) continue;
+    rows.push([]);
+    rows.push([title]);
+    rows.push(["Kelompok", "Pengukuran", "Nilai", "Satuan", "Norma rata-rata", "SD", "Skor z", "Status", "Catatan"]);
+    for (const r of list) rows.push([GROUP_LABEL[r.def.group], r.def.label, r.value, r.def.unit, r.norm?.mean, r.norm?.sd, r.z, STATUS(r.z, r.direction), r.def.note ?? ""]);
   }
   rows.push([]);
   rows.push(["LEBAR MESIODISTAL (mm)"]);
@@ -124,8 +132,9 @@ export function compareRows(visits: Visit[], analyses: Analysis[]): CompareRow[]
     const seen = vals.filter((x): x is number => x != null);
     return seen.length >= 2 ? seen[seen.length - 1] - seen[0] : null;
   };
-  for (const def of MEASURES) {
-    const values = analyses.map((a) => a.cephValues[def.id] ?? null);
+  const faceValue = (a: Analysis, id: string) => [...a.face.profile, ...a.face.frontal].find((r) => r.def.id === id)?.value ?? null;
+  for (const def of [...MEASURES, ...PROFILE_MEASURES, ...FRONTAL_MEASURES]) {
+    const values = analyses.map((a) => (def.id.startsWith("F-") ? faceValue(a, def.id) : a.cephValues[def.id] ?? null));
     if (values.every((x) => x == null)) continue;
     rows.push({ id: def.id, group: GROUP_LABEL[def.group], label: def.label, unit: def.unit, values, delta: delta(values) });
   }

@@ -4,6 +4,8 @@ import { emptyData, getApiKey, loadData, saveData, uid } from "./lib/storage";
 import { type AppData, type Patient, type Visit, type VisitStage, STAGE_LABEL, ageAt, emptyVisit } from "./lib/types";
 import { RecordsTab } from "./pages/RecordsTab";
 import { CephTab } from "./pages/CephTab";
+import { FaceTab } from "./pages/FaceTab";
+import { FACE_LANDMARKS, faceOf } from "./lib/face";
 import { ModelsTab } from "./pages/ModelsTab";
 import { ClinicalTab } from "./pages/ClinicalTab";
 import { PanoTab } from "./pages/PanoTab";
@@ -15,12 +17,12 @@ import { LANDMARKS } from "./lib/ceph/landmarks";
 import { MOLAR_TO_MOLAR } from "./lib/teeth";
 import { PatientForm } from "./pages/PatientForm";
 
-type Tab = "records" | "clinical" | "ceph" | "models" | "pano" | "analysis" | "sim" | "progress";
+type Tab = "records" | "clinical" | "ceph" | "face" | "models" | "pano" | "analysis" | "sim" | "progress";
 
 /** Tabs grouped in the order the work is done: collect records, trace, then read the results. */
 const STEPS: [string, [Tab, string][]][] = [
   ["Rekam", [["records", "Data & foto"], ["clinical", "Pemeriksaan klinis"]]],
-  ["Tracing", [["ceph", "Sefalometri"], ["models", "Ukuran gigi & ruang"], ["pano", "Panoramik"]]],
+  ["Tracing", [["ceph", "Sefalometri"], ["face", "Foto wajah"], ["models", "Gigi & ruang"], ["pano", "Panoramik"]]],
   ["Hasil", [["analysis", "Diagnosis & rencana"], ["sim", "Simulasi"], ["progress", "Perkembangan"]]],
 ];
 
@@ -29,6 +31,11 @@ function tabProgress(tab: Tab, visit: Visit): string | null {
   if (tab === "records") return visit.images.length ? `${visit.images.length}` : null;
   // a point marked not visible is done: it was looked for
   if (tab === "ceph") return `${Object.keys(visit.ceph.landmarks).length + (visit.ceph.notVisible?.length ?? 0)}/${LANDMARKS.length}`;
+  if (tab === "face") {
+    const f = faceOf(visit);
+    const n = (["profile", "frontal"] as const).reduce((a, vw) => a + Object.keys(f[vw].landmarks).length + (f[vw].notVisible?.length ?? 0), 0);
+    return n ? `${n}/${FACE_LANDMARKS.profile.length + FACE_LANDMARKS.frontal.length}` : null;
+  }
   if (tab === "models") {
     const n = (["upper", "lower"] as const).reduce((a, arch) => a + MOLAR_TO_MOLAR[arch].filter((t) => visit.models[arch].points[t]?.m && visit.models[arch].points[t]?.d).length, 0);
     return `${n}/24`;
@@ -280,6 +287,7 @@ export default function App() {
               {tab === "records" && <RecordsTab />}
               {tab === "sim" && <SimulationTab />}
               {tab === "ceph" && <CephTab />}
+              {tab === "face" && <FaceTab />}
               {tab === "models" && <ModelsTab />}
               {tab === "clinical" && <ClinicalTab />}
               {tab === "pano" && <PanoTab />}
