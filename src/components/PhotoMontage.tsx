@@ -44,7 +44,10 @@ function Tracing({ url, visit }: { url: string | null; visit: Visit }) {
 }
 
 export function PhotoMontage({ patient, visit, a, tracingUrl }: { patient: Patient; visit: Visit; a: Analysis; tracingUrl: string | null }) {
-  const extra = visit.images.filter((i) => !PLACED.has(i.kind) && i.kind !== "ceph" && i.kind !== "pano");
+  // casts in occlusion print right, front, left, like the intraoral row; anything else follows
+  const CAST_ORDER: ImageKind[] = ["model-right", "model-front", "model-left"];
+  const rank = (k: ImageKind) => (CAST_ORDER.includes(k) ? CAST_ORDER.indexOf(k) : CAST_ORDER.length);
+  const extra = visit.images.filter((i) => !PLACED.has(i.kind) && i.kind !== "ceph" && i.kind !== "pano").sort((a, b) => rank(a.kind) - rank(b.kind));
   return (
     <div className="montage">
       <section className="montage-page">

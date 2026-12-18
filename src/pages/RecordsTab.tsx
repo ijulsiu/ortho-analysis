@@ -12,7 +12,8 @@ function guessKind(name: string): ImageKind {
   // study casts first: "model samping" or "cast lateral" is a cast photo, not a cephalogram
   if (/model|cetak|cast|gips|stone/.test(n) && !/ceph|sefalo/.test(n)) {
     if (/depan|front|anterior|frontal/.test(n)) return "model-front";
-    if (/samping|side|lateral|kanan|kiri|right|left|bukal|buccal/.test(n)) return "model-side";
+    if (/kanan|right|\bka\b/.test(n)) return "model-right";
+    if (/kiri|left|\bki\b/.test(n)) return "model-left";
     if (/atas|upper|maks|max|\bra\b/.test(n)) return "model-upper";
     if (/bawah|lower|mand|\brb\b/.test(n)) return "model-lower";
   }

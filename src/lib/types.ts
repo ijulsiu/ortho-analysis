@@ -28,7 +28,8 @@ export type ImageKind =
   | "model-upper"
   | "model-lower"
   | "model-front"
-  | "model-side"
+  | "model-right"
+  | "model-left"
   | "intraoral-front"
   | "intraoral-right"
   | "intraoral-left"
@@ -46,7 +47,8 @@ export const IMAGE_KIND_LABEL: Record<ImageKind, string> = {
   "model-upper": "Model studi oklusal rahang atas",
   "model-lower": "Model studi oklusal rahang bawah",
   "model-front": "Model studi oklusi dari depan",
-  "model-side": "Model studi dari samping",
+  "model-right": "Model studi dari kanan",
+  "model-left": "Model studi dari kiri",
   "intraoral-front": "Intraoral depan",
   "intraoral-right": "Intraoral kanan",
   "intraoral-left": "Intraoral kiri",

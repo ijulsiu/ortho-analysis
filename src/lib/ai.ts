@@ -228,7 +228,8 @@ const MODEL_VIEW: Partial<Record<ImageKind, string>> = {
   "model-upper": "occlusal view of the upper cast",
   "model-lower": "occlusal view of the lower cast",
   "model-front": "casts in occlusion seen from the front",
-  "model-side": "casts in occlusion seen from the side; use it for molar and canine relationship and overjet",
+  "model-right": "casts in occlusion seen from the patient's right; use it for the right molar and canine relationship and overjet",
+  "model-left": "casts in occlusion seen from the patient's left; use it for the left molar and canine relationship and overjet",
 };
 
 export async function aiPhotoReview(
