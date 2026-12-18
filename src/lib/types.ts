@@ -27,6 +27,8 @@ export type ImageKind =
   | "occlusal-lower"
   | "model-upper"
   | "model-lower"
+  | "model-front"
+  | "model-side"
   | "intraoral-front"
   | "intraoral-right"
   | "intraoral-left"
@@ -41,8 +43,10 @@ export const IMAGE_KIND_LABEL: Record<ImageKind, string> = {
   pano: "Panoramik",
   "occlusal-upper": "Oklusal rahang atas",
   "occlusal-lower": "Oklusal rahang bawah",
-  "model-upper": "Model studi rahang atas",
-  "model-lower": "Model studi rahang bawah",
+  "model-upper": "Model studi oklusal rahang atas",
+  "model-lower": "Model studi oklusal rahang bawah",
+  "model-front": "Model studi oklusi dari depan",
+  "model-side": "Model studi dari samping",
   "intraoral-front": "Intraoral depan",
   "intraoral-right": "Intraoral kanan",
   "intraoral-left": "Intraoral kiri",

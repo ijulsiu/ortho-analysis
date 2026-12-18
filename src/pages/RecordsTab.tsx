@@ -9,12 +9,15 @@ const KINDS = Object.keys(IMAGE_KIND_LABEL) as ImageKind[];
 
 function guessKind(name: string): ImageKind {
   const n = name.toLowerCase();
-  if (/ceph|lateral|sefalo|cepha/.test(n)) return "ceph";
-  if (/pano|opg/.test(n)) return "pano";
-  if (/model|cetak|cast|gips|stone/.test(n)) {
+  // study casts first: "model samping" or "cast lateral" is a cast photo, not a cephalogram
+  if (/model|cetak|cast|gips|stone/.test(n) && !/ceph|sefalo/.test(n)) {
+    if (/depan|front|anterior|frontal/.test(n)) return "model-front";
+    if (/samping|side|lateral|kanan|kiri|right|left|bukal|buccal/.test(n)) return "model-side";
     if (/atas|upper|maks|max|\bra\b/.test(n)) return "model-upper";
     if (/bawah|lower|mand|\brb\b/.test(n)) return "model-lower";
   }
+  if (/ceph|lateral|sefalo|cepha/.test(n)) return "ceph";
+  if (/pano|opg/.test(n)) return "pano";
   return "other";
 }
 
