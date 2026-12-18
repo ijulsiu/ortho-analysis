@@ -10,6 +10,12 @@ It is decision support. Every landmark, measurement and suggestion needs the tre
 
 Download `release/ortho-analysis.html` and double-click it. It opens in your browser and works offline; use Chrome or Edge. Your records are saved in that browser, so export a backup from **Pengaturan & cadangan** now and then.
 
+Desktop shortcut with the app icon (`release/icon/`):
+
+- **Windows**: right-click `ortho-analysis.html`, **Send to > Desktop (create shortcut)**. Right-click the new shortcut, **Properties > Change Icon… > Browse**, and pick `ortho-analysis.ico`. Keep the `.ico` file in a folder you will not delete.
+- **Chrome or Edge, any system**: open the app, then menu **Cast, save and share > Create shortcut** (Chrome) or **Apps > Install this site as an app** (Edge). The shortcut takes the icon from the page.
+- **macOS**: open `ortho-analysis.png` in Preview, **Edit > Copy**; select the HTML file or its alias, **File > Get Info**, click the small icon at the top left and **Edit > Paste**.
+
 ## Run it from source
 
 ```sh
