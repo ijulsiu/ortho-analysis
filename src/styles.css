@@ -261,7 +261,7 @@ tr.marked td.v { color: var(--bad); font-weight: 600; }
   .tracing-figure img { max-height: 70vh; }
 }
 
-.tracing-figure img { display: block; max-width: 100%; max-height: 720px; width: auto; border-radius: 4px; background: #000; }
+.tracing-figure img { display: block; align-self: flex-start; max-width: 100%; max-height: 720px; width: auto; height: auto; object-fit: contain; border-radius: 4px; background: #000; }
 .compare-table .group-row th { text-align: left; padding-top: 12px; font-size: 13px; color: var(--muted); font-weight: 600; }
 
 .cvm-grid { display: grid; grid-template-columns: repeat(2, 1fr); gap: 8px; margin-top: 8px; }
