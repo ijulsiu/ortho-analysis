@@ -1,4 +1,4 @@
-import { type ReactNode, useCallback, useEffect, useRef, useState } from "react";
+import { type ReactNode, useCallback, useEffect, useId, useRef, useState } from "react";
 import type { Pt } from "../lib/geometry";
 import { useImageUrl } from "../hooks";
 
@@ -46,6 +46,107 @@ interface Props {
   toolbar?: ReactNode;
   /** CSS height of the viewer, defaults to filling the window */
   viewerHeight?: string;
+  /** one measurement shown on its own: its lines on top, its points kept, everything else dimmed */
+  emphasis?: { lines: CanvasLine[]; keys: string[]; caption?: ReactNode } | null;
+}
+
+/** View-only image adjustments. The stored file never changes. */
+export interface Adjust {
+  brightness: number;
+  contrast: number;
+  /** midtone gamma: above 1 lifts the shadows (soft tissue on a cephalogram), below 1 deepens them */
+  gamma: number;
+  /** fine unsharp mask, 0 to 2 */
+  sharpen: number;
+  /** wide unsharp mask, 0 to 1.5: local contrast that brings out faint bone edges */
+  local: number;
+  invert: boolean;
+}
+
+export const ADJUST_DEFAULT: Adjust = { brightness: 100, contrast: 100, gamma: 1, sharpen: 0, local: 0, invert: false };
+
+const ADJUST_PRESETS: [string, Adjust, string][] = [
+  ["Normal", ADJUST_DEFAULT, "Gambar asli"],
+  ["Tulang & gigi", { brightness: 100, contrast: 125, gamma: 0.85, sharpen: 0.8, local: 0.5, invert: false }, "Tepi kortikal, apeks, dan mahkota lebih tegas"],
+  ["Jaringan lunak", { brightness: 110, contrast: 95, gamma: 1.9, sharpen: 0.3, local: 0.4, invert: false }, "Profil jaringan lunak yang gelap pada sefalogram jadi terlihat"],
+  ["Tepi tajam", { brightness: 100, contrast: 110, gamma: 1, sharpen: 1.5, local: 1, invert: false }, "Untuk titik samar seperti Or, Po, PNS, Ar"],
+];
+
+const ADJUST_KEY = "ortho-img-adjust";
+
+function loadAdjust(imageId: string): Adjust {
+  try {
+    const all = JSON.parse(localStorage.getItem(ADJUST_KEY) ?? "{}") as Record<string, Partial<Adjust>>;
+    return { ...ADJUST_DEFAULT, ...all[imageId] };
+  } catch {
+    return ADJUST_DEFAULT;
+  }
+}
+
+function saveAdjust(imageId: string, a: Adjust) {
+  try {
+    const all = JSON.parse(localStorage.getItem(ADJUST_KEY) ?? "{}") as Record<string, Adjust>;
+    if (isDefault(a)) delete all[imageId];
+    else all[imageId] = a;
+    localStorage.setItem(ADJUST_KEY, JSON.stringify(all));
+  } catch {
+    // storage full or blocked: the adjustment still applies for this session
+  }
+}
+
+const isDefault = (a: Adjust) => (Object.keys(ADJUST_DEFAULT) as (keyof Adjust)[]).every((k) => a[k] === ADJUST_DEFAULT[k]);
+
+/** SVG filter for the adjustments, in image pixels, so the magnifier shows the same result. */
+function AdjustFilter({ id, a, size }: { id: string; a: Adjust; size: number }) {
+  const prims: ReactNode[] = [];
+  let input = "SourceGraphic";
+  const unsharp = (key: string, radius: number, amount: number) => {
+    prims.push(<feGaussianBlur key={`${key}b`} in={input} stdDeviation={radius} edgeMode="duplicate" result={`${key}b`} />);
+    prims.push(<feComposite key={key} in={input} in2={`${key}b`} operator="arithmetic" k1={0} k2={1 + amount} k3={-amount} k4={0} result={key} />);
+    input = key;
+  };
+  if (a.local > 0) unsharp("local", Math.max(size / 60, 4), a.local);
+  if (a.sharpen > 0) unsharp("sharp", Math.max(size / 1200, 0.8), a.sharpen);
+  if (a.gamma !== 1) {
+    const e = 1 / a.gamma;
+    prims.push(
+      <feComponentTransfer key="gamma" in={input} result="gamma">
+        <feFuncR type="gamma" amplitude={1} exponent={e} offset={0} />
+        <feFuncG type="gamma" amplitude={1} exponent={e} offset={0} />
+        <feFuncB type="gamma" amplitude={1} exponent={e} offset={0} />
+      </feComponentTransfer>,
+    );
+    input = "gamma";
+  }
+  if (a.brightness !== 100 || a.contrast !== 100) {
+    const b = a.brightness / 100;
+    const c = a.contrast / 100;
+    // brightness scales, then contrast stretches about mid grey
+    const slope = b * c;
+    const intercept = 0.5 * (1 - c);
+    prims.push(
+      <feComponentTransfer key="bc" in={input} result="bc">
+        <feFuncR type="linear" slope={slope} intercept={intercept} />
+        <feFuncG type="linear" slope={slope} intercept={intercept} />
+        <feFuncB type="linear" slope={slope} intercept={intercept} />
+      </feComponentTransfer>,
+    );
+    input = "bc";
+  }
+  if (a.invert) {
+    prims.push(
+      <feComponentTransfer key="inv" in={input} result="inv">
+        <feFuncR type="table" tableValues="1 0" />
+        <feFuncG type="table" tableValues="1 0" />
+        <feFuncB type="table" tableValues="1 0" />
+      </feComponentTransfer>,
+    );
+  }
+  return (
+    <filter id={id} x="0" y="0" width="1" height="1" colorInterpolationFilters="sRGB">
+      {prims}
+    </filter>
+  );
 }
 
 interface VB {
@@ -75,15 +176,27 @@ export function ImageCanvas({
   modes,
   toolbar,
   viewerHeight,
+  emphasis,
 }: Props) {
   const url = useImageUrl(imageId);
   const wrap = useRef<HTMLDivElement>(null);
   const svg = useRef<SVGSVGElement>(null);
   const [vb, setVb] = useState<VB>({ x: 0, y: 0, w: width, h: height });
   const [size, setSize] = useState({ w: 800, h: 600 });
-  const [brightness, setBrightness] = useState(100);
-  const [contrast, setContrast] = useState(100);
-  const [invert, setInvert] = useState(false);
+  const [adjust, setAdjustState] = useState<Adjust>(() => loadAdjust(imageId));
+  const [showAdjust, setShowAdjust] = useState(false);
+  useEffect(() => setAdjustState(loadAdjust(imageId)), [imageId]);
+  // the key handler keeps an older closure; the ref makes it save to the image shown now
+  const imageRef = useRef(imageId);
+  imageRef.current = imageId;
+  const setAdjust = (a: Adjust) => {
+    setAdjustState(a);
+    saveAdjust(imageRef.current, a);
+  };
+  const adjustRef = useRef(adjust);
+  adjustRef.current = adjust;
+  const filterId = `adj${useId().replace(/[^a-zA-Z0-9]/g, "")}`;
+  const adjusted = !isDefault(adjust);
   const [labels, setLabels] = useState(true);
   const [showGuide, setShowGuide] = useState(true);
   const [loupeOn, setLoupeOn] = useState(true);
@@ -181,11 +294,15 @@ export function ImageCanvas({
       }
       const key = e.key.toLowerCase();
       if (key === "h") setShowLines((v) => !v);
+      else if (key === "i") setAdjust({ ...adjustRef.current, invert: !adjustRef.current.invert });
       else if (key === "m") setLoupeOn((v) => !v);
       else if (key === "n" && onStep) onStep(1);
       else if (key === "p" && onStep) onStep(-1);
       else if (e.key === "?") setShowKeys((v) => !v);
-      else if (e.key === "Escape") setShowKeys(false);
+      else if (e.key === "Escape") {
+        setShowKeys(false);
+        setShowAdjust(false);
+      }
       else return;
       e.preventDefault();
     };
@@ -342,17 +459,18 @@ export function ImageCanvas({
     ];
   };
 
-  const filter = `brightness(${brightness}%) contrast(${contrast}%)${invert ? " invert(1)" : ""}`;
 
+  const keep = new Set(emphasis?.keys ?? []);
+  const dimOthers = !!emphasis;
   /** The image and its tracing at a given scale (image units per screen pixel). The magnifier reuses it without hit areas or labels. */
   const scene = (kk: number, main: boolean) => {
     const rr = 5 * kk;
     return (
       <>
-        {url && <image href={url} x={0} y={0} width={width} height={height} style={{ filter }} />}
+        {url && <image href={url} x={0} y={0} width={width} height={height} filter={adjusted ? `url(#${filterId})` : undefined} />}
         {showLines &&
           polylines.map((pl, i) => (
-            <polyline key={`pl${i}`} points={pl.pts.map((p) => `${p.x},${p.y}`).join(" ")} fill="none" stroke={pl.color ?? "#f2c14e"} strokeWidth={2 * kk} strokeLinejoin="round" strokeLinecap="round" />
+            <polyline key={`pl${i}`} opacity={dimOthers ? 0.25 : 1} points={pl.pts.map((p) => `${p.x},${p.y}`).join(" ")} fill="none" stroke={pl.color ?? "#f2c14e"} strokeWidth={2 * kk} strokeLinejoin="round" strokeLinecap="round" />
           ))}
         {showLines &&
           lines.map((l, i) => {
@@ -367,7 +485,7 @@ export function ImageCanvas({
                   stroke={l.color ?? "#5ec8d1"}
                   strokeWidth={1.5 * kk}
                   strokeDasharray={l.dashed ? `${6 * kk} ${4 * kk}` : undefined}
-                  opacity={0.9}
+                  opacity={dimOthers ? 0.2 : 0.9}
                 />
                 {main && labels && l.label && (
                   <text x={b.x + 4 * kk} y={b.y - 4 * kk} fontSize={11 * kk} fill={l.color ?? "#5ec8d1"}>
@@ -377,11 +495,23 @@ export function ImageCanvas({
               </g>
             );
           })}
+        {emphasis &&
+          emphasis.lines.map((l, i) => {
+            const [a, b] = extendLine(l);
+            const dash = l.dashed ? `${6 * kk} ${4 * kk}` : undefined;
+            return (
+              <g key={`e${i}`} pointerEvents="none">
+                <line x1={a.x} y1={a.y} x2={b.x} y2={b.y} stroke="#000000" strokeOpacity={0.55} strokeWidth={4.5 * kk} strokeDasharray={dash} strokeLinecap="round" />
+                <line x1={a.x} y1={a.y} x2={b.x} y2={b.y} stroke={l.color ?? "#ffd23f"} strokeWidth={2.5 * kk} strokeDasharray={dash} strokeLinecap="round" />
+              </g>
+            );
+          })}
         {points.map((p) => {
           const sel = p.key === selectedKey;
           const color = p.ai ? "#c39bff" : (p.color ?? "#ff6b5e");
+          const faded = dimOthers && !keep.has(p.key);
           return (
-            <g key={p.key}>
+            <g key={p.key} opacity={faded ? 0.3 : 1}>
               <circle cx={p.pt.x} cy={p.pt.y} r={sel ? rr * 1.6 : rr} fill="none" stroke={color} strokeWidth={1.5 * kk} />
               <circle cx={p.pt.x} cy={p.pt.y} r={1.2 * kk} fill={color} />
               {main && (
@@ -438,6 +568,7 @@ export function ImageCanvas({
     ...(onStep ? ([["N / P", "titik berikutnya / sebelumnya"]] as [string, string][]) : []),
     ...(onUndo ? ([["Ctrl+Z", "batalkan titik terakhir"]] as [string, string][]) : []),
     ["H", "sembunyikan / tampilkan garis"],
+    ["I", "negatif (gambar terbalik terang-gelap)"],
     ...(onPick ? ([["M", "kaca pembesar"]] as [string, string][]) : []),
     ["?", "daftar pintasan"],
   ];
@@ -464,17 +595,9 @@ export function ImageCanvas({
             Batalkan titik
           </button>
         )}
-        <label>
-          Kecerahan
-          <input type="range" min={40} max={200} value={brightness} onChange={(e) => setBrightness(+e.target.value)} />
-        </label>
-        <label>
-          Kontras
-          <input type="range" min={40} max={250} value={contrast} onChange={(e) => setContrast(+e.target.value)} />
-        </label>
-        <label>
-          <input type="checkbox" checked={invert} onChange={(e) => setInvert(e.target.checked)} /> Negatif
-        </label>
+        <button type="button" aria-expanded={showAdjust} onClick={() => setShowAdjust((v) => !v)} title="Kecerahan, kontras, gamma, ketajaman, negatif">
+          Tampilan gambar{adjusted ? " · diubah" : ""}
+        </button>
         <label>
           <input type="checkbox" checked={labels} onChange={(e) => setLabels(e.target.checked)} /> Label
         </label>
@@ -516,9 +639,49 @@ export function ImageCanvas({
           aria-label="Penampil gambar. Klik untuk menempatkan titik, seret untuk menggeser, scroll atau tombol plus dan minus untuk zoom, 0 untuk pas layar, tombol panah menggeser titik terpilih. Tanda tanya menampilkan semua pintasan."
           style={{ cursor: spaceDown ? "grab" : onPick ? "crosshair" : "grab" }}
         >
+          {adjusted && (
+            <defs>
+              <AdjustFilter id={filterId} a={adjust} size={Math.max(width, height)} />
+            </defs>
+          )}
           {scene(k, true)}
         </svg>
         {loupe}
+        {emphasis?.caption && <div className="emphasis-caption" role="status">{emphasis.caption}</div>}
+        {showAdjust && (
+          <div className="adjust" role="dialog" aria-label="Tampilan gambar">
+            <div className="row">
+              {ADJUST_PRESETS.map(([name, a, why]) => (
+                <button key={name} type="button" title={why} aria-pressed={(Object.keys(a) as (keyof Adjust)[]).every((x) => adjust[x] === a[x])} onClick={() => setAdjust(a)}>
+                  {name}
+                </button>
+              ))}
+            </div>
+            {(
+              [
+                ["brightness", "Kecerahan", 40, 200, 1, (v: number) => `${v}%`],
+                ["contrast", "Kontras", 40, 250, 1, (v: number) => `${v}%`],
+                ["gamma", "Gamma (bayangan)", 0.4, 3, 0.05, (v: number) => v.toFixed(2)],
+                ["sharpen", "Ketajaman", 0, 2, 0.05, (v: number) => v.toFixed(2)],
+                ["local", "Kontras lokal", 0, 1.5, 0.05, (v: number) => v.toFixed(2)],
+              ] as [Exclude<keyof Adjust, "invert">, string, number, number, number, (v: number) => string][]
+            ).map(([key, label, min, max, step, fmt]) => (
+              <label key={key} className="adjust-row">
+                <span>{label}</span>
+                <input type="range" min={min} max={max} step={step} value={adjust[key]} onChange={(e) => setAdjust({ ...adjust, [key]: +e.target.value })} />
+                <output className="num">{fmt(adjust[key])}</output>
+              </label>
+            ))}
+            <label className="check">
+              <input type="checkbox" checked={adjust.invert} onChange={(e) => setAdjust({ ...adjust, invert: e.target.checked })} /> Negatif (pintasan: I)
+            </label>
+            <p className="small">Hanya tampilan: file asli tidak berubah. Disimpan per gambar di browser ini. Kontras lokal tinggi bisa memperlambat geser dan zoom pada gambar besar.</p>
+            <div className="row">
+              <button type="button" disabled={!adjusted} onClick={() => setAdjust(ADJUST_DEFAULT)}>Kembalikan normal</button>
+              <button type="button" onClick={() => setShowAdjust(false)}>Tutup</button>
+            </div>
+          </div>
+        )}
         {showKeys && (
           <div className="keys" role="dialog" aria-label="Pintasan keyboard">
             <table>

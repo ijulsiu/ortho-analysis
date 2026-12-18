@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useState } from "react";
 import { ImageCanvas, type CanvasLine, type CanvasPoint } from "../components/ImageCanvas";
-import { MeasureTable } from "../components/MeasureTable";
+import { MeasureTable, useMeasureHighlight } from "../components/MeasureTable";
 import { CvmGuide } from "../components/CvmGuide";
 import { PhotoChoice } from "../components/PhotoChoice";
 import { CephDiagram, CephGuideCard, cephGuideText, useHoverGuide } from "../components/PointGuide";
@@ -47,6 +47,7 @@ export function CephTab({ focus }: { focus?: Focus | null }) {
   const analysis = useMemo(() => analyse(patient, visit, settings), [patient, visit, settings]);
   const scale = mmPerPx(ceph.calibration);
   const unreviewed = new Set(ceph.aiUnreviewed);
+  const mh = useMeasureHighlight(analysis.ceph, ceph.landmarks, `${visit.id}:${img?.id}`);
   // a data gap clicked in the report opens here on the point to fix
   useEffect(() => {
     if (!focus) return;
@@ -227,6 +228,7 @@ export function CephTab({ focus }: { focus?: Focus | null }) {
         height={img.height}
         points={points}
         lines={lines}
+        emphasis={mode === "trace" ? mh.emphasis : null}
         polylines={mode === "trace" && contours ? cephContours(ceph.landmarks, scale).map((c) => ({ pts: c.pts, color: CONTOUR_COLOR[c.kind] })) : undefined}
         toolbar={
           <label title="Garis anatomi melalui titik yang sudah ditempatkan">
@@ -410,7 +412,8 @@ export function CephTab({ focus }: { focus?: Focus | null }) {
           <summary>
             <h3>Pengukuran</h3>
           </summary>
-          <MeasureTable results={analysis.ceph} compact />
+          <p className="small muted">Arahkan kursor atau klik nama ukuran untuk melihat garisnya pada sefalogram.</p>
+          <MeasureTable results={analysis.ceph} compact highlight={mh.highlight} />
         </details>
       </div>
       {hover.popover}

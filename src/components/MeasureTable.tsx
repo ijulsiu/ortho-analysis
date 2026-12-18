@@ -1,4 +1,8 @@
+import { useEffect, useState } from "react";
 import { type AnalysisGroup, type MeasureResult, GROUP_LABEL } from "../lib/ceph/analyses";
+import type { Pt } from "../lib/geometry";
+import { measureLines } from "../lib/measureLines";
+import type { CanvasLine } from "./ImageCanvas";
 
 const ORDER: AnalysisGroup[] = ["Steiner", "Eastman", "Downs", "Tweed", "McNamara", "Wits", "Jarabak / vertical", "Dental", "Soft tissue", "Face profile", "Face frontal"];
 
@@ -11,7 +15,15 @@ function ZBar({ z }: { z: number }) {
   );
 }
 
-export function MeasureTable({ results, compact = false }: { results: MeasureResult[]; compact?: boolean }) {
+export interface MeasureHighlight {
+  /** the measurement shown on the image: hovered, focused or pinned */
+  active: string | null;
+  pinned: string | null;
+  onHover: (id: string | null) => void;
+  onPin: (id: string | null) => void;
+}
+
+export function MeasureTable({ results, compact = false, highlight }: { results: MeasureResult[]; compact?: boolean; highlight?: MeasureHighlight }) {
   const groups = ORDER.map((g) => [g, results.filter((r) => r.def.group === g)] as const);
   return (
     <div className="stack">
@@ -33,8 +45,29 @@ export function MeasureTable({ results, compact = false }: { results: MeasureRes
               </thead>
               <tbody>
                 {shown.map((r) => (
-                  <tr key={r.def.id} className={r.severity ?? ""}>
-                    <td title={r.def.note}>{r.def.label}</td>
+                  <tr
+                    key={r.def.id}
+                    className={`${r.severity ?? ""}${highlight?.active === r.def.id ? " active" : ""}`}
+                    onMouseEnter={highlight ? () => highlight.onHover(r.def.id) : undefined}
+                    onMouseLeave={highlight ? () => highlight.onHover(null) : undefined}
+                  >
+                    <td title={r.def.note}>
+                      {highlight ? (
+                        <button
+                          type="button"
+                          className="link measure-link"
+                          aria-pressed={highlight.pinned === r.def.id}
+                          title="Tampilkan garis pengukuran ini pada gambar. Klik untuk menahan."
+                          onFocus={() => highlight.onHover(r.def.id)}
+                          onBlur={() => highlight.onHover(null)}
+                          onClick={() => highlight.onPin(highlight.pinned === r.def.id ? null : r.def.id)}
+                        >
+                          {r.def.label}
+                        </button>
+                      ) : (
+                        r.def.label
+                      )}
+                    </td>
                     <td className="r num v">
                       {r.value != null
                         ? `${r.value.toFixed(1)}${r.def.unit}`
@@ -63,4 +96,36 @@ export function MeasureTable({ results, compact = false }: { results: MeasureRes
       })}
     </div>
   );
+}
+
+/**
+ * Hover, focus or pin a row of the measure table to see that measurement's lines on the image.
+ * `resetKey` clears the pin when the image or view changes.
+ */
+export function useMeasureHighlight(results: MeasureResult[], lm: Record<string, Pt | undefined>, resetKey: string) {
+  const [hovered, setHovered] = useState<string | null>(null);
+  const [pinned, setPinned] = useState<string | null>(null);
+  useEffect(() => {
+    setHovered(null);
+    setPinned(null);
+  }, [resetKey]);
+  const active = hovered ?? pinned;
+  const r = active ? results.find((x) => x.def.id === active) : undefined;
+  const highlight: MeasureHighlight = { active, pinned, onHover: setHovered, onPin: setPinned };
+  if (!r) return { highlight, emphasis: null };
+  const lines: CanvasLine[] = measureLines(r.def.id, lm);
+  const value = r.value != null ? `${r.value.toFixed(1)}${r.def.unit}` : r.missing.length ? `perlu ${r.missing.join(", ")}` : "belum dihitung";
+  return {
+    highlight,
+    emphasis: {
+      lines,
+      keys: r.def.requires,
+      caption: (
+        <>
+          <b>{r.def.label}</b> <span className="num">{value}</span>
+          {r.norm && <span className="muted"> · norma {r.norm.mean.toFixed(1)} ± {r.norm.sd}</span>}
+        </>
+      ),
+    },
+  };
 }

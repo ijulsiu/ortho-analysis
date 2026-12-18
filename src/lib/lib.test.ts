@@ -9,7 +9,11 @@ import { toCsv } from "./export";
 import { applyPt, commitEdit, commitRestore, invert, opMatrix, opsMatrix } from "./imageEdit";
 import { cephSanity } from "./ceph/sanity";
 import { cephContours } from "./ceph/overlay";
-import { evaluateFace } from "./face";
+import { FRONTAL_MEASURES, PROFILE_MEASURES, evaluateFace } from "./face";
+import { MEASURES } from "./ceph/analyses";
+import { HAS_MEASURE_LINES, measureLines } from "./measureLines";
+import { fitArchForms, localCurve } from "./archForm";
+import { MOLAR_TO_MOLAR } from "./teeth";
 
 const rad = (d: number) => (d * Math.PI) / 180;
 const fromN = (deg: number, r: number) => ({ x: 70 + Math.cos(rad(deg)) * r, y: Math.sin(rad(deg)) * r });
@@ -507,5 +511,53 @@ describe("mixed dentition", () => {
     expect(r.lowerIncisorSum).toBeCloseTo(23);
     expect(r.upper!.required).toBeCloseTo(31 + 2 * 22.5);
     expect(r.lower!.discrepancy).toBeCloseTo(64 - (23 + 2 * 22));
+  });
+});
+
+describe("measurement lines on the image", () => {
+  it("every ceph and face measure has a drawing", () => {
+    const missing = [...MEASURES, ...PROFILE_MEASURES, ...FRONTAL_MEASURES].filter((m) => !HAS_MEASURE_LINES(m.id)).map((m) => m.id);
+    expect(missing).toEqual([]);
+  });
+  it("draws SNA through S, N and A, and a dashed perpendicular for U1–NA mm", () => {
+    const lm: Landmarks = { ...synthetic(), UIT: { x: 90, y: 70 } };
+    const sna = measureLines("SNA", lm);
+    expect(sna).toHaveLength(2);
+    expect(sna[0].a).toEqual(lm.S);
+    const u1 = measureLines("U1-NA-mm", lm);
+    expect(u1.some((l) => l.dashed)).toBe(true);
+  });
+  it("leaves out pieces whose landmarks are missing", () => {
+    expect(measureLines("SNA", { S: { x: 0, y: 0 }, N: { x: 70, y: 0 } })).toHaveLength(1);
+  });
+});
+
+describe("arch form fit", () => {
+  /** 24 contact points spaced evenly along a form, rotated and moved, as traced 16 to 26 */
+  const traced = (curve: { x: number; y: number }[]) => {
+    const cum = [0];
+    for (let i = 1; i < curve.length; i++) cum.push(cum[i - 1] + Math.hypot(curve[i].x - curve[i - 1].x, curve[i].y - curve[i - 1].y));
+    const L = cum[cum.length - 1];
+    const pts = Array.from({ length: 24 }, (_, k) => {
+      const s = (L * (k + 0.5)) / 24;
+      const i = Math.max(1, cum.findIndex((c) => c >= s));
+      const f = (s - cum[i - 1]) / (cum[i] - cum[i - 1]);
+      const p = { x: curve[i - 1].x + f * (curve[i].x - curve[i - 1].x), y: curve[i - 1].y + f * (curve[i].y - curve[i - 1].y) };
+      return { x: 500 + p.x * Math.cos(0.3) - p.y * Math.sin(0.3), y: 400 + p.x * Math.sin(0.3) + p.y * Math.cos(0.3) };
+    });
+    const rec: Record<number, { m: { x: number; y: number }; d: { x: number; y: number } }> = {};
+    // right side runs distal to mesial along the arch, left side mesial to distal
+    MOLAR_TO_MOLAR.upper.forEach((t, i) => (rec[t] = i < 6 ? { d: pts[2 * i], m: pts[2 * i + 1] } : { m: pts[2 * i], d: pts[2 * i + 1] }));
+    return rec;
+  };
+  for (const shape of ["catenary", "square", "tapered"] as const) {
+    it(`recognises a ${shape} arch`, () => {
+      const r = fitArchForms("upper", traced(localCurve(shape, 200, 260)), 0.1)!;
+      expect(r.best).toBe(shape);
+      expect(r.fits.find((f) => f.id === shape)!.meanMm!).toBeLessThan(0.1);
+    });
+  }
+  it("needs both first molars and a central incisor", () => {
+    expect(fitArchForms("upper", { 11: { m: { x: 0, y: 0 } } }, 0.1)).toBeNull();
   });
 });

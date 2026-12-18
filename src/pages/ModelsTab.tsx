@@ -8,6 +8,7 @@ import { ArchDiagram, ArchGuideCard, type ArchTarget, archGuideText, useHoverGui
 import { aiErrorMessage, aiToothPoints } from "../lib/ai";
 import { analyse, archPerimeter, archScale, archWidthMeasure, archWidths, perspectiveCheck } from "../lib/derive";
 import { catmullRom, dist, type Pt } from "../lib/geometry";
+import { ARCH_FORMS, ARCH_FORM_LABEL, type ArchFormId, type ArchFormResult, archFormsCached } from "../lib/archForm";
 import { getImage } from "../lib/storage";
 import { type Arch, MOLAR_TO_MOLAR, segmentSum, toothName } from "../lib/teeth";
 import { ARCH_IMAGE_KINDS, IMAGE_KIND_LABEL, type ArchModel, type Visit } from "../lib/types";
@@ -79,6 +80,23 @@ export function ModelsTab({ focus }: { focus?: Focus | null }) {
   const analysis = useMemo(() => analyse(patient, visit, settings), [patient, visit, settings]);
 
   const upd = (fn: (m: ArchModel) => void) => updateVisit((v) => fn(v.models[arch]));
+
+  // arch form fit: about 0.1 s, so it waits until the points stop moving
+  const [forms, setForms] = useState<{ arch: Arch; r: ArchFormResult | null } | null>(null);
+  const [formShown, setFormShownState] = useState<ArchFormId | "best" | "none">(() => (localStorage.getItem("ortho-archform") as ArchFormId | "best" | "none" | null) ?? "best");
+  const setFormShown = (f: ArchFormId | "best" | "none") => {
+    localStorage.setItem("ortho-archform", f);
+    setFormShownState(f);
+  };
+  const pointsKey = JSON.stringify(model.points);
+  useEffect(() => {
+    const t = setTimeout(() => setForms({ arch, r: archFormsCached(arch, model.points, scale) }), 250);
+    return () => clearTimeout(t);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [arch, pointsKey, scale]);
+  const archForms = forms?.arch === arch ? forms.r : null;
+  const shownFit = archForms ? archForms.fits.find((f) => f.id === (formShown === "best" ? archForms.best : formShown)) : undefined;
+  const fmtDev = (px: number, mm: number | null) => (mm != null ? `${mm.toFixed(2)} mm` : `${px.toFixed(1)} px`);
 
   const switchArch = (a: Arch) => {
     setArch(a);
@@ -191,6 +209,8 @@ export function ModelsTab({ focus }: { focus?: Focus | null }) {
     w.forEach((p, i) => p && points.push({ key: `w:${k}:${i}`, pt: p, label: mode === k ? `${k[0].toUpperCase()}${i + 1}` : undefined, color: "#7fd1ff" }));
     if (w[0] && w[1]) lines.push({ a: w[0], b: w[1], color: "#7fd1ff", dashed: true });
   }
+
+  if (shownFit) polylines.push({ pts: shownFit.curve, color: "#9be37a" });
 
   const target: ArchTarget = mode === "teeth" ? { kind: "tooth", tooth: cursor.tooth, side: cursor.side } : { kind: mode };
   const guideText = archGuideText(arch, target);
@@ -500,6 +520,66 @@ export function ModelsTab({ focus }: { focus?: Focus | null }) {
                   <input type="number" step={0.5} min={0} value={model.speeLeft ?? ""} onChange={(e) => upd((m) => void (m.speeLeft = e.target.value === "" ? undefined : +e.target.value))} />
                 </label>
               </div>
+            )}
+          </section>
+
+          <section className="panel stack">
+            <h3>Bentuk lengkung</h3>
+            {archForms ? (
+              <>
+                <p className="small">
+                  Paling mendekati: <b>{ARCH_FORM_LABEL[archForms.best]}</b>. Tiap bentuk dipasang pada {archForms.points} titik kontak (posisi, lebar, dan kedalaman
+                  disesuaikan); angka adalah jarak rata-rata titik kontak ke kurva.
+                </p>
+                <table>
+                  <thead>
+                    <tr>
+                      <th>Tampilkan</th>
+                      <th>Bentuk</th>
+                      <th className="r">Rata-rata</th>
+                      <th className="r">Maks</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {[...archForms.fits].sort((a, b) => a.meanPx - b.meanPx).map((f) => (
+                      <tr key={f.id} className={f.id === archForms.best ? "active" : ""}>
+                        <td>
+                          <input
+                            type="radio"
+                            name={`archform-${arch}`}
+                            aria-label={`Tampilkan ${ARCH_FORM_LABEL[f.id]} pada foto`}
+                            checked={shownFit?.id === f.id}
+                            onChange={() => setFormShown(f.id === archForms.best ? "best" : f.id)}
+                          />
+                        </td>
+                        <td title={ARCH_FORMS.find((x) => x.id === f.id)?.note}>
+                          {ARCH_FORM_LABEL[f.id]}
+                          {f.id === archForms.best && <> <span className="tag ok">paling cocok</span></>}
+                        </td>
+                        <td className="r num">{fmtDev(f.meanPx, f.meanMm)}</td>
+                        <td className="r num">{fmtDev(f.maxPx, f.maxMm)}</td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+                <div className="row">
+                  <label className="check small">
+                    <input type="radio" name={`archform-${arch}`} checked={formShown === "none"} onChange={() => setFormShown("none")} /> Sembunyikan kurva
+                  </label>
+                </div>
+                {archForms.skipped.map((s) => (
+                  <p key={s.id} className="small muted">{ARCH_FORM_LABEL[s.id]} dilewati: {s.why}.</p>
+                ))}
+                <p className="small muted">
+                  Kurva hijau pada foto. Pada gigi berjejal, titik kontak mengikuti gigi yang malposisi: pilih kawat dari bentuk yang cocok untuk segmen yang rapi dan
+                  pertahankan lebar interkaninus awal. Bentuk tapered, ovoid, dan square di sini adalah bentuk umum, bukan templat merek tertentu; untuk kawat pabrikan,
+                  letakkan templat kertasnya di atas model studi.
+                </p>
+              </>
+            ) : (
+              <p className="small muted">
+                Trace lebar gigi dulu: minimal titik kontak molar pertama kanan dan kiri, insisif sentral, dan 8 titik kontak, lalu bentuk lengkung dipasang otomatis.
+              </p>
             )}
           </section>
 

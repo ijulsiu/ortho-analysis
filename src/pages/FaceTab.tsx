@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useState } from "react";
 import { ImageCanvas, type CanvasLine, type CanvasPoint } from "../components/ImageCanvas";
-import { MeasureTable } from "../components/MeasureTable";
+import { MeasureTable, useMeasureHighlight } from "../components/MeasureTable";
 import { PhotoChoice } from "../components/PhotoChoice";
 import { FaceDiagram, FaceGuideCard, faceGuideText, useHoverGuide } from "../components/PointGuide";
 import { useStore } from "../hooks";
@@ -30,6 +30,8 @@ export function FaceTab() {
   const hover = useHoverGuide();
   const analysis = useMemo(() => analyse(patient, visit, settings), [patient, visit, settings]);
   const scale = faceScale(photo, view);
+  const results = view === "profile" ? analysis.face.profile : analysis.face.frontal;
+  const mh = useMeasureHighlight(results, photo.landmarks, `${visit.id}:${view}:${img?.id}`);
 
   // a new view or photo starts at its first open point, with its own undo history
   useEffect(() => {
@@ -218,8 +220,6 @@ export function FaceTab() {
         )
       : "Semua titik sudah ditempatkan. Seret titik untuk menyesuaikan.";
 
-  const results = view === "profile" ? analysis.face.profile : analysis.face.frontal;
-
   return (
     <div className="workspace">
       <ImageCanvas
@@ -228,6 +228,7 @@ export function FaceTab() {
         height={img.height}
         points={points}
         lines={lines}
+        emphasis={calibrating ? null : mh.emphasis}
         selectedKey={calibrating ? null : current}
         onPick={onPick}
         onSelectPoint={(k) => !calibrating && setCurrent(k)}
@@ -326,7 +327,8 @@ export function FaceTab() {
           <summary>
             <h3>Pengukuran</h3>
           </summary>
-          <MeasureTable results={results} compact />
+          <MeasureTable results={results} compact highlight={mh.highlight} />
+          {results.some((r) => r.value != null) && <p className="small muted">Arahkan kursor atau klik nama ukuran untuk melihat garisnya pada foto.</p>}
           {!results.some((r) => r.value != null) && <p className="small muted">Belum ada nilai. Tempatkan titik di daftar atas.</p>}
         </details>
       </div>

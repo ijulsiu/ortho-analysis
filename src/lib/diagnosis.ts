@@ -1,4 +1,6 @@
 import type { Analysis } from "./derive";
+import { archScale } from "./derive";
+import { ARCH_FORM_LABEL, archFormsCached } from "./archForm";
 import type { ArchSpace } from "./space";
 import type { MeasureResult } from "./ceph/analyses";
 import { type Arch, type ToothStatus, toothName } from "./teeth";
@@ -537,6 +539,24 @@ export function diagnose(patient: Patient, visit: Visit, a: Analysis): Diagnosis
         text: `Gigi bercampur (${a.mixed.method === "moyers" ? "Moyers 75%" : "Tanaka–Johnston"}), ${m.arch === "upper" ? "rahang atas" : "rahang bawah"}: prediksi 3+4+5 ${m.predictedQuadrant.toFixed(1)} mm per sisi, diskrepansi ${fmt(m.discrepancy)} mm.`,
       });
     }
+  }
+  for (const arch of ["upper", "lower"] as const) {
+    const m = visit.models[arch];
+    const forms = archFormsCached(arch, m.points, archScale(m)?.k ?? null);
+    if (!forms) continue;
+    const ranked = [...forms.fits].sort((x, y) => x.meanPx - y.meanPx);
+    const dev = (f: (typeof ranked)[number]) => (f.meanMm != null ? `${f.meanMm.toFixed(1)} mm` : `${f.meanPx.toFixed(0)} px`);
+    const [best, next] = ranked;
+    const poor = best.meanMm != null && best.meanMm > 1.5;
+    findings.push({
+      domain: "Transverse",
+      level: "info",
+      text:
+        `Bentuk lengkung ${arch === "upper" ? "rahang atas" : "rahang bawah"} paling mendekati ${ARCH_FORM_LABEL[best.id]} (rata-rata ${dev(best)} dari titik kontak` +
+        (next ? `; berikutnya ${ARCH_FORM_LABEL[next.id]} ${dev(next)}` : "") +
+        `).` +
+        (poor ? " Tidak ada bentuk yang pas: lengkung asimetris atau gigi malposisi; nilai bentuk lengkung pada model studi." : ""),
+    });
   }
   if (a.carey && a.carey.band !== "none") {
     findings.push({ domain: "Space", level: "info", text: `Analisis Carey: diskrepansi rahang bawah ${fmt(a.carey.discrepancy)} mm. ${a.carey.text}` });
