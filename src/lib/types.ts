@@ -219,7 +219,8 @@ export interface Visit {
   clinical: Clinical;
   pano: Pano;
   log: TreatmentLog;
-  aiReport?: { text: string; createdAt: string; model: string };
+  /** basis: fingerprint of the case data sent, to tell when the tracing or exam changed after the review was written */
+  aiReport?: { text: string; createdAt: string; model: string; basis?: string };
   /** mixed dentition: predict unerupted canines and premolars from the lower incisors */
   mixedDentition?: "moyers" | "tanaka";
   /** soft tissue tracing on the extraoral profile and frontal photos */

@@ -71,7 +71,7 @@ Add an Anthropic API key in **Pengaturan & cadangan**. The key is stored in this
 - find tooth contact points on occlusal photos,
 - read a panoramic radiograph and pre-fill the tooth chart,
 - read photos and pre-fill empty clinical fields,
-- write a case review from the computed values (sent without the patient's name).
+- write a case review from the computed values (sent without the patient's name). The review is a snapshot: the rule-based diagnosis follows every tracing change, but the AI text does not. When the data has changed since the review was written, the report says so and **Perbarui telaah AI** at the top of Diagnosis & rencana writes a new one.
 
 AI landmarking on a compressed photo of a radiograph is less accurate than manual tracing on the original image. Check every point.
 

@@ -95,6 +95,16 @@ function useTracingPng(visit: Visit): { blob: Blob | null; url: string | null } 
   return out;
 }
 
+/** short fingerprint of a text (FNV-1a), to notice when the data behind the AI review changed */
+function fingerprint(s: string): string {
+  let h = 0x811c9dc5;
+  for (let i = 0; i < s.length; i++) {
+    h ^= s.charCodeAt(i);
+    h = Math.imul(h, 0x01000193);
+  }
+  return (h >>> 0).toString(36);
+}
+
 export function AnalysisTab({ onGo }: { onGo?: (g: DataGap) => void }) {
   const { patient, visit, settings, apiKey, updateVisit } = useStore();
   const a = useMemo(() => analyse(patient, visit, settings), [patient, visit, settings]);
@@ -108,11 +118,22 @@ export function AnalysisTab({ onGo }: { onGo?: (g: DataGap) => void }) {
 
   const decisionClass = d.decision === "extraction" || d.decision === "surgical opinion" ? "bad" : d.decision === "borderline" ? "warn" : "";
 
-  const runReport = () =>
-    ai.run(async () => {
-      const text = await aiReport(apiKey, settings.model, caseSummary(patient, visit, a, d));
-      updateVisit((v) => void (v.aiReport = { text, createdAt: new Date().toISOString(), model: settings.model }));
+  const summary = useMemo(() => caseSummary(patient, visit, a, d), [patient, visit, a, d]);
+  const basis = fingerprint(summary);
+  const report = visit.aiReport;
+  // the AI text is written once; the rule-based diagnosis above follows every change
+  const stale: "no" | "changed" | "unknown" = !report ? "no" : !report.basis ? "unknown" : report.basis !== basis ? "changed" : "no";
+  const showReview = () => {
+    setView("clinician");
+    setTimeout(() => document.getElementById("ai-review")?.scrollIntoView({ behavior: "smooth", block: "start" }), 50);
+  };
+  const runReport = () => {
+    showReview();
+    return ai.run(async () => {
+      const text = await aiReport(apiKey, settings.model, summary);
+      updateVisit((v) => void (v.aiReport = { text, createdAt: new Date().toISOString(), model: settings.model, basis }));
     }, aiErrorMessage);
+  };
 
   return (
     <div className="stack report">
@@ -129,6 +150,15 @@ export function AnalysisTab({ onGo }: { onGo?: (g: DataGap) => void }) {
           )}
         </div>
         <div className="row">
+          <button
+            type="button"
+            className="ai"
+            disabled={ai.busy || (!apiKey && !report)}
+            title={!apiKey ? "Tambahkan API key di Pengaturan" : undefined}
+            onClick={report && stale === "no" ? showReview : runReport}
+          >
+            {ai.busy ? "Menulis telaah…" : !report ? "Telaah AI" : stale === "no" ? "Lihat telaah AI" : "Perbarui telaah AI"}
+          </button>
           <CsvStyleSelect value={csvStyle} onChange={setCsvStyle} />
           <button type="button" onClick={() => downloadCsv(`${fileStem(patient, visit)}_pengukuran.csv`, visitRows(patient, visit, a), csvStyle)}>Unduh CSV pengukuran</button>
           <button type="button" disabled={!tracing.blob} title={tracing.blob ? undefined : "Butuh sefalogram dengan titik tracing"} onClick={() => tracing.blob && downloadBlob(`${fileStem(patient, visit)}_tracing.png`, tracing.blob)}>Unduh gambar tracing</button>
@@ -245,20 +275,30 @@ export function AnalysisTab({ onGo }: { onGo?: (g: DataGap) => void }) {
         </section>
       )}
 
-      <section className="panel stack">
+      <section className="panel stack" id="ai-review">
         <div className="row noprint" style={{ justifyContent: "space-between" }}>
           <h2>Telaah kasus oleh AI</h2>
           <button type="button" className="ai" disabled={ai.busy || !apiKey} onClick={runReport}>
-            {ai.busy ? "Menulis telaah…" : visit.aiReport ? "Buat ulang" : "Buat telaah AI"}
+            {ai.busy ? "Menulis telaah…" : report ? "Buat ulang" : "Buat telaah AI"}
           </button>
         </div>
         <p className="small muted noprint">Mengirim nilai hasil hitung di atas, tanpa nama pasien, ke model yang dipilih. AI memeriksa silang rencana berbasis aturan dan menandai nilai yang tidak masuk akal.</p>
         {!apiKey && <p className="small muted noprint">Tambahkan API key di Pengaturan untuk mengaktifkan.</p>}
         {ai.error && <p className="error" role="alert">{ai.error}</p>}
-        {visit.aiReport ? (
+        {report ? (
           <>
-            <p className="small muted">Dibuat {new Date(visit.aiReport.createdAt).toLocaleString("id-ID")} oleh {visit.aiReport.model}. Periksa sebelum dipakai.</p>
-            <pre>{visit.aiReport.text}</pre>
+            {stale !== "no" && (
+              <div className="callout warn" role="status">
+                {stale === "changed" ? (
+                  <><b>Data sudah berubah sejak telaah ini dibuat.</b> Telaah di bawah masih memakai angka lama; diagnosis di atas sudah memakai data terbaru.</>
+                ) : (
+                  <><b>Telaah ini mungkin memakai data lama.</b> Dibuat sebelum aplikasi mencatat data yang dipakai; buat ulang bila tracing atau pemeriksaan sudah diubah.</>
+                )}{" "}
+                {apiKey && <button type="button" className="link noprint" disabled={ai.busy} onClick={runReport}>Buat ulang sekarang</button>}
+              </div>
+            )}
+            <p className="small muted">Dibuat {new Date(report.createdAt).toLocaleString("id-ID")} oleh {report.model}. Periksa sebelum dipakai.</p>
+            <pre className={stale === "changed" ? "stale" : undefined}>{report.text}</pre>
           </>
         ) : (
           <p className="muted">Belum ada telaah AI untuk kunjungan ini.</p>
